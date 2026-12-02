@@ -6,15 +6,36 @@
  * (Execute as: Me, Who has access: Anyone). Salin URL /exec ke js/config.js (APPS_SCRIPT_URL).
  *
  * Sheet dibuat otomatis: Identitas_Usaha, Karakteristik_Usaha, Pengunjung, Log_Error.
+ * Untuk memulai dari kosong: hapus ketiga sheet data tersebut, lalu jalankan `setup`.
+ * Cek versi yang aktif: buka URL /exec di browser, harus tampil "v":3.
  * Idempotent: data dengan id yang sama, atau kunci yang sama, tidak dicatat dua kali.
  *   - identitas     : satu per email
  *   - karakteristik : satu per email per tanggal
  *   - pengunjung    : satu per perangkat per tanggal (bila batas aktif), kalau tidak satu per id
  */
+var VERSION = 3;
+// cols = urutan kolom isian (sama dengan skema form di js/app.js); kolom lain yang muncul otomatis ditambahkan di kanan.
 var SHEETS = {
-  identitas:     { name: 'Identitas_Usaha',     key: function (r) { return r.email; } },
-  karakteristik: { name: 'Karakteristik_Usaha', key: function (r) { return r.email + '|' + r.date; } },
-  pengunjung:    { name: 'Pengunjung',          key: function (r) { return r.batas === false ? r.id : r.device + '|' + r.date; } }
+  identitas: {
+    name: 'Identitas_Usaha',
+    key: function (r) { return r.email; },
+    cols: ['nama_pelaku', 'nama_usaha', 'jenis_usaha', 'jenis_usaha_rinci', 'kegiatan_usaha', 'asal_desa', 'asal_kabupaten',
+           'no_hp', 'asal_domisili', 'lama_usaha']
+  },
+  karakteristik: {
+    name: 'Karakteristik_Usaha',
+    key: function (r) { return r.email + '|' + r.date; },
+    cols: ['rencana_lama_usaha', 'tk_dibayar', 'tk_tidak_dibayar', 'pendapatan_harian', 'omzet_harian', 'jumlah_transaksi',
+           'biaya_tenaga_kerja', 'biaya_produksi', 'op_sewa_lapak', 'op_internet', 'op_listrik', 'op_parkir', 'op_kebersihan',
+           'op_total', 'pengeluaran_harian', 'metode_pembayaran', 'metode_pengumpulan']
+  },
+  pengunjung: {
+    name: 'Pengunjung',
+    key: function (r) { return r.batas === false ? r.id : r.device + '|' + r.date; },
+    cols: ['nama', 'jenis_kelamin', 'umur', 'dom_desa', 'dom_kecamatan', 'dom_kabupaten', 'pekerjaan', 'ukuran_rombongan',
+           'frekuensi_kunjungan', 'lama_jam', 'lama_menit', 'pg_makan_minum', 'pg_belanja', 'pg_transport', 'pg_parkir',
+           'pg_lainnya', 'pg_total', 'beli_produk_lokal', 'nilai_produk_lokal', 'kepuasan', 'tujuan']
+  }
 };
 var COMMON = ['id', 'kunci', 'diterima', 'tanggal', 'waktu_input', 'email', 'perangkat', 'lat', 'lng', 'akurasi_m'];
 var MAX_BODY = 30000;
@@ -35,7 +56,7 @@ function doPost(e) {
     var kunci = cfg.key(r);
     var data = {};
     Object.keys(r.data).forEach(function (k) { if (/^[a-z0-9_]{1,40}$/.test(k)) data[k] = r.data[k]; });
-    var headers = ensureHeaders_(sh, COMMON.concat(Object.keys(data)));
+    var headers = ensureHeaders_(sh, COMMON.concat(cfg.cols, Object.keys(data)));
     var idCol = headers.indexOf('id') + 1, kCol = headers.indexOf('kunci') + 1;
     var last = sh.getLastRow();
     if (last > 1) {
@@ -57,12 +78,12 @@ function doPost(e) {
   } finally { lock.releaseLock(); }
 }
 
-/** GET ?action=status&email=... → apakah identitas sudah ada, tanggal & omzet karakteristik yang sudah diisi. */
+/** GET ?action=status&email=... → apakah identitas sudah ada & tanggal karakteristik yang sudah diisi. */
 function doGet(e) {
   var p = (e && e.parameter) || {};
-  if (p.action !== 'status' || !p.email) return out({ ok: true, app: 'Gebyar Semarak Merah Putih' });
+  if (p.action !== 'status' || !p.email) return out({ ok: true, app: 'Gebyar Semarak Merah Putih', v: VERSION });
   var email = canon_(p.email);
-  var res = { ok: true, identitas: false, tanggal_kar: [], kar: [] };
+  var res = { ok: true, v: VERSION, identitas: false, tanggal_kar: [] };
   var ss = SpreadsheetApp.getActive();
   var s1 = ss.getSheetByName(SHEETS.identitas.name);
   if (s1 && s1.getLastRow() > 1) {
@@ -74,13 +95,10 @@ function doGet(e) {
   var s2 = ss.getSheetByName(SHEETS.karakteristik.name);
   if (s2 && s2.getLastRow() > 1) {
     var h2 = s2.getRange(1, 1, 1, s2.getLastColumn()).getValues()[0];
-    var ce = h2.indexOf('email'), ct = h2.indexOf('tanggal'), co = h2.indexOf('omzet_harian');
+    var ce = h2.indexOf('email'), ct = h2.indexOf('tanggal');
     if (ce >= 0 && ct >= 0) {
       s2.getRange(2, 1, s2.getLastRow() - 1, s2.getLastColumn()).getValues().forEach(function (row) {
-        if (canon_(row[ce]) !== email) return;
-        var t = fmt_(row[ct]);
-        res.tanggal_kar.push(t);
-        res.kar.push({ t: t, o: co >= 0 ? (Number(row[co]) || 0) : 0 });
+        if (canon_(row[ce]) === email) res.tanggal_kar.push(fmt_(row[ct]));
       });
     }
   }
@@ -134,7 +152,11 @@ function ensureHeaders_(sh, wanted) {
       if (h === 'diterima') sh.getRange(2, cur.length, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('yyyy-mm-dd hh:mm:ss');
     }
   });
-  if (changed) { sh.getRange(1, 1, 1, cur.length).setValues([cur]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  if (changed) {
+    if (cur.length > sh.getMaxColumns()) sh.insertColumnsAfter(sh.getMaxColumns(), cur.length - sh.getMaxColumns());
+    sh.getRange(1, 1, 1, cur.length).setValues([cur]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
   return cur;
 }
 function logError_(msg, payload) {
@@ -149,7 +171,7 @@ function setup() {
   SpreadsheetApp.getActive().setSpreadsheetTimeZone('Asia/Jakarta');
   Object.keys(SHEETS).forEach(function (k) {
     var sh = getSheet_(SHEETS[k].name);
-    var hs = ensureHeaders_(sh, COMMON);
+    var hs = ensureHeaders_(sh, COMMON.concat(SHEETS[k].cols));
     sh.getRange(2, hs.indexOf('diterima') + 1, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('yyyy-mm-dd hh:mm:ss');
   });
   if (!getSheet_('Log_Error').getLastRow()) getSheet_('Log_Error').appendRow(['waktu', 'error', 'payload']);

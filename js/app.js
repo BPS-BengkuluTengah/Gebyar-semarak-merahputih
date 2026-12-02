@@ -16,9 +16,14 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ESC[c]);
 const rp = v => Number(String(v == null ? "" : v).replace(/\D/g, "")) || 0;
 const fmtRp = n => Number(n).toLocaleString("id-ID");
 const parseDec = v => { const s = String(v).trim().replace(",", "."); return /^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN; };
+const BULAN = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 function normDate(s) {
   s = String(s == null ? "" : s).trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  // Apps Script versi lama mengirim "Wed Dec 02 2026 00:00:00 GMT+0700 (...)": ambil tanggalnya apa adanya,
+  // jangan dikonversi ke zona waktu perangkat (bisa bergeser sehari).
+  const m = s.match(/^[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{4})/);
+  if (m && BULAN[m[1].toLowerCase()]) return m[3] + "-" + p2(BULAN[m[1].toLowerCase()]) + "-" + p2(m[2]);
   const d = new Date(s);
   return isNaN(d.getTime()) ? "" : dstr(d);
 }
@@ -60,7 +65,7 @@ const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</
 // kelompok kedua dirinci barang atau jasa.
 const KAT_PANGAN = "Makanan dan minuman, rokok dan tembakau";
 const KAT_LAIN = "Bukan makanan dan minuman, rokok dan tembakau (barang/jasa)";
-const PEKERJAAN = ["Petani / nelayan", "Pedagang / wiraswasta", "PNS / TNI / Polri", "Karyawan swasta", "Guru / dosen", "Pelajar / mahasiswa", "Ibu rumah tangga", "Buruh", "Pensiunan", "Belum / tidak bekerja", "Lainnya"];
+const PEKERJAAN = ["Petani / nelayan", "Pelaku usaha / wiraswasta", "PNS / TNI / Polri", "Karyawan swasta", "Guru / dosen", "Pelajar / mahasiswa", "Ibu rumah tangga", "Buruh", "Pensiunan", "Belum / tidak bekerja", "Lainnya"];
 const S_IDENT = [
   { k: "tanggal", l: "Tanggal", t: "readonly", auto: today },
   { k: "nama_pelaku", l: "Nama pelaku usaha", t: "text", req: 1, h: "Dikodekan saat rilis; hanya untuk administrasi internal." },
@@ -71,44 +76,36 @@ const S_IDENT = [
   { k: "jenis_barang_jasa", l: "Barang atau jasa?", t: "radio", o: ["Barang", "Jasa"], req: 1, showIf: { k: "jenis_usaha", v: KAT_LAIN } },
   { k: "kegiatan_usaha", l: "Kegiatan usaha", t: "textarea", req: 1, h: "Jelaskan kegiatan usaha yang dilakukan." },
   { g: "Asal pemilik usaha" },
-  { k: "asal_desa", l: "Desa", t: "text", req: 1, half: 1 },
-  { k: "asal_kecamatan", l: "Kecamatan", t: "text", req: 1, half: 1 },
-  { k: "asal_kabupaten", l: "Kabupaten", t: "text", req: 1, half: 1 },
-  { k: "asal_provinsi", l: "Provinsi", t: "text", req: 1, half: 1 },
+  { k: "asal_desa", l: "Desa/Kelurahan", t: "text", req: 1, half: 1 },
+  { k: "asal_kabupaten", l: "Kabupaten/Kota", t: "text", req: 1, half: 1 },
   { g: "Kontak & domisili" },
   { k: "no_hp", l: "No. HP", t: "tel", req: 1, h: "Untuk verifikasi dan konfirmasi data." },
   { k: "asal_domisili", l: "Asal domisili", t: "text", req: 1, h: "Wilayah tempat tinggal saat ini." },
   { k: "lama_usaha", l: "Lama usaha (tahun)", t: "dec", min: 0, max: 100, req: 1, h: "Contoh: 2 atau 0,5 untuk enam bulan." }
 ];
-const OP = ["op_sewa_lahan", "op_internet", "op_listrik", "op_parkir", "op_kebersihan"];
-const BU = ["bu_bahan_baku", "bu_sewa", "bu_transportasi", "bu_upah", "bu_operasional"];
 const S_KAR = [
   { k: "tanggal", l: "Tanggal", t: "readonly", auto: today },
   { k: "rencana_lama_usaha", l: "Rencana lama usaha di bazar (hari)", t: "int", min: 1, max: 60, req: 1 },
   { g: "Tenaga kerja" },
-  { k: "tk_reguler", l: "Pekerja reguler (orang)", t: "int", min: 0, max: 500, req: 1, half: 1 },
-  { k: "tk_tambahan", l: "Pekerja tambahan (orang)", t: "int", min: 0, max: 500, req: 1, half: 1 },
+  { k: "tk_dibayar", l: "Pekerja dibayar (orang)", t: "int", min: 0, max: 500, req: 1, half: 1 },
+  { k: "tk_tidak_dibayar", l: "Pekerja tidak dibayar (orang)", t: "int", min: 0, max: 500, req: 1, half: 1 },
   { g: "Pendapatan & omzet" },
   { k: "pendapatan_harian", l: "Pendapatan per hari (Rp)", t: "money", req: 1 },
   { k: "omzet_harian", l: "Omzet harian bazar UMKM (Rp/hari)", t: "money", req: 1 },
-  { k: "omzet_total_bazar", l: "Total omzet bazar (akumulasi, Rp)", t: "readonly", calc: { base: "prevOmzet", sum: ["omzet_harian"] } },
   { k: "jumlah_transaksi", l: "Jumlah transaksi per hari", t: "int", min: 0, max: 100000, req: 1 },
-  { g: "Pengeluaran" },
-  { k: "pengeluaran_harian", l: "Total pengeluaran harian (Rp)", t: "money", req: 1 },
-  { g: "Biaya operasional (Rp)" },
-  { k: "op_sewa_lahan", l: "Sewa lahan", t: "money", half: 1 },
+  { g: "Pengeluaran per hari (Rp)" },
+  { sg: "a. Biaya tenaga kerja" },
+  { k: "biaya_tenaga_kerja", l: "Upah pekerja yang dibayar", t: "money", req: 1 },
+  { sg: "b. Biaya produksi" },
+  { k: "biaya_produksi", l: "Bahan baku usaha", t: "money", req: 1 },
+  { sg: "c. Biaya operasional" },
+  { k: "op_sewa_lapak", l: "Sewa lapak", t: "money", half: 1 },
   { k: "op_internet", l: "Internet", t: "money", half: 1 },
   { k: "op_listrik", l: "Listrik", t: "money", half: 1 },
   { k: "op_parkir", l: "Parkir", t: "money", half: 1 },
   { k: "op_kebersihan", l: "Kebersihan", t: "money", half: 1 },
-  { k: "op_total", l: "Total biaya operasional (Rp)", t: "readonly", calc: { sum: OP } },
-  { g: "Biaya usaha (Rp)" },
-  { k: "bu_bahan_baku", l: "Bahan baku", t: "money", half: 1 },
-  { k: "bu_sewa", l: "Sewa", t: "money", half: 1 },
-  { k: "bu_transportasi", l: "Transportasi", t: "money", half: 1 },
-  { k: "bu_upah", l: "Upah", t: "money", half: 1 },
-  { k: "bu_operasional", l: "Operasional lainnya", t: "money", half: 1 },
-  { k: "bu_total", l: "Total biaya usaha (Rp)", t: "readonly", calc: { sum: BU } },
+  { k: "op_total", l: "Total biaya operasional (Rp)", t: "readonly", calc: ["op_sewa_lapak", "op_internet", "op_listrik", "op_parkir", "op_kebersihan"] },
+  { k: "pengeluaran_harian", l: "Total pengeluaran harian (a + b + c)", t: "readonly", calc: ["biaya_tenaga_kerja", "biaya_produksi", "op_total"] },
   { g: "Lainnya" },
   { k: "metode_pembayaran", l: "Metode pembayaran", t: "checks", o: ["Tunai (cash)", "Transfer / QRIS / bank"], req: 1, h: "Boleh pilih lebih dari satu." },
   { k: "metode_pengumpulan", l: "Metode pengumpulan data", t: "select", o: ["Wawancara langsung", "Pengisian mandiri"], def: "Wawancara langsung", req: 1 }
@@ -134,7 +131,7 @@ const S_PENG = [
   { k: "pg_transport", l: "Transportasi", t: "money", half: 1 },
   { k: "pg_parkir", l: "Parkir", t: "money", half: 1 },
   { k: "pg_lainnya", l: "Lainnya", t: "money", half: 1 },
-  { k: "pg_total", l: "Total pengeluaran (Rp)", t: "readonly", calc: { sum: ["pg_makan_minum", "pg_belanja", "pg_transport", "pg_parkir", "pg_lainnya"] } },
+  { k: "pg_total", l: "Total pengeluaran (Rp)", t: "readonly", calc: ["pg_makan_minum", "pg_belanja", "pg_transport", "pg_parkir", "pg_lainnya"] },
   { g: "Penilaian" },
   { k: "beli_produk_lokal", l: "Membeli produk UMKM lokal?", t: "radio", o: ["Ya", "Tidak"], req: 1 },
   { k: "nilai_produk_lokal", l: "Nilai pembelian produk lokal (Rp)", t: "money", req: 1, minv: 1, showIf: { k: "beli_produk_lokal", v: "Ya" } },
@@ -148,6 +145,7 @@ function renderFields(schema) {
   const flush = () => { if (open) { out += "</div>"; open = false; } };
   for (const f of schema) {
     if (f.g) { flush(); out += `<h3 class="sec">${esc(f.g)}</h3>`; continue; }
+    if (f.sg) { flush(); out += `<h4 class="sub">${esc(f.sg)}</h4>`; continue; }
     if (f.half && !open) { out += '<div class="row">'; open = true; }
     if (!f.half) flush();
     out += fieldHtml(f);
@@ -216,10 +214,10 @@ function convert(f, raw) {
 }
 function collect(form, schema) {
   const raws = {};
-  schema.forEach(f => { if (!f.g) raws[f.k] = rawByKey(form, f.k); });
+  schema.forEach(f => { if (f.k) raws[f.k] = rawByKey(form, f.k); });
   const data = {}, errs = [];
   for (const f of schema) {
-    if (f.g) continue;
+    if (!f.k) continue;
     if (f.showIf && raws[f.showIf.k] !== f.showIf.v) { data[f.k] = f.t === "money" ? 0 : ""; continue; }
     const msg = check(f, raws[f.k]);
     if (msg) errs.push({ k: f.k, l: f.l, msg });
@@ -227,19 +225,19 @@ function collect(form, schema) {
   }
   return { data, errs };
 }
-function refresh(form, schema, extra) {
+function refresh(form, schema) {
   for (const f of schema) {
     if (!f.calc) continue;
     const el = form.elements[f.k];
     if (!el) continue;
-    let t = f.calc.base ? (extra[f.calc.base] || 0) : 0;
-    f.calc.sum.forEach(k => { t += rp(rawByKey(form, k)); });
+    let t = 0;
+    f.calc.forEach(k => { t += rp(rawByKey(form, k)); });
     el.value = fmtRp(t);
   }
   $$("[data-if-k]", form).forEach(el => { el.hidden = rawByKey(form, el.getAttribute("data-if-k")) !== el.getAttribute("data-if-v"); });
   $$(".opts label", form).forEach(l => { const i = l.querySelector("input"); l.classList.toggle("on", !!(i && i.checked)); });
 }
-function wire(form, schema, extra) {
+function wire(form, schema) {
   const onInput = e => {
     const t = e.target, kind = t.dataset ? t.dataset.kind : "";
     if (kind === "money") { const d = t.value.replace(/\D/g, "").slice(0, 12); t.value = d ? fmtRp(Number(d)) : ""; }
@@ -252,7 +250,7 @@ function wire(form, schema, extra) {
     }
     const w = t.closest ? t.closest(".f") : null;
     if (w) w.classList.remove("bad");
-    refresh(form, schema, extra);
+    refresh(form, schema);
   };
   form.addEventListener("input", onInput);
   form.addEventListener("change", onInput);
@@ -265,7 +263,7 @@ function wire(form, schema, extra) {
     const i = items.indexOf(e.target);
     if (i >= 0 && i < items.length - 1) items[i + 1].focus(); else e.target.blur();
   });
-  refresh(form, schema, extra);
+  refresh(form, schema);
 }
 function showErrors(form, errs) {
   $$(".f.bad", form).forEach(w => { w.classList.remove("bad"); });
@@ -397,7 +395,7 @@ addEventListener("online", () => { updStatus(); sync(); });
 addEventListener("offline", updStatus);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { updStatus(); sync(); } });
 
-/* ---------- Pedagang: akun & status ---------- */
+/* ---------- Pelaku usaha: akun & status ---------- */
 const mKey = e => "gsmp_m_" + e;
 const getM = e => { const m = ls.get(mKey(e), null) || {}; return { identitas: !!m.identitas, kar: m.kar || {} }; };
 const setM = (e, m) => ls.set(mKey(e), m);
@@ -417,8 +415,7 @@ async function mergeServer(em) {
   if (!s || !s.ok) return false;
   const m = getM(em);
   if (s.identitas) m.identitas = true;
-  (s.kar || []).forEach(x => { const d = normDate(x && x.t); if (d && m.kar[d] === undefined) m.kar[d] = rp(x.o); });
-  (s.tanggal_kar || []).forEach(t => { const d = normDate(t); if (d && m.kar[d] === undefined) m.kar[d] = 0; });
+  (s.tanggal_kar || []).forEach(t => { const d = normDate(t); if (d && m.kar[d] === undefined) m.kar[d] = 1; });
   setM(em, m);
   return true;
 }
@@ -440,7 +437,7 @@ function vHome() {
     <p>Survei dampak ekonomi Bazar UMKM dan Kuliner.</p>
   </section>
   <div class="roles">
-    <button class="role" data-go="pedagang"><span class="tile">${ic("store")}</span><span><b>Pedagang</b><small>Identitas dan karakteristik usaha</small></span><span class="go">${ic("go")}</span></button>
+    <button class="role" data-go="pelaku-usaha"><span class="tile">${ic("store")}</span><span><b>Pelaku usaha</b><small>Identitas dan karakteristik usaha</small></span><span class="go">${ic("go")}</span></button>
     <button class="role" data-go="pengunjung"><span class="tile">${ic("users")}</span><span><b>Pengunjung</b><small>Form pengunjung bazar</small></span><span class="go">${ic("go")}</span></button>
   </div>
   <button class="btn sec inst" id="installBtn" ${deferredInstall ? "" : "hidden"}>${ic("dl")} Pasang aplikasi di perangkat</button>
@@ -453,16 +450,16 @@ function vHome() {
 }
 
 /* ---------- Form: kerangka bersama ---------- */
-function formShell(title, sub, schema, extra, onSubmit, o = {}) {
+function formShell(title, sub, schema, onSubmit, o = {}) {
   screen = "form";
   const steps = o.step ? `<div class="steps">${[1, 2].map(n => `<i class="${n <= o.step ? "on" : ""}"></i>`).join("")}</div><p class="stepl">Langkah ${o.step} dari 2</p>` : "";
   view.innerHTML = `${back()}${o.who ? brand(o.who) : ""}
   <div class="ph"><h1>${esc(title)}</h1><p>${esc(sub)}</p></div>${steps}${o.pre || ""}${locBox()}
   <div class="panel"><form id="ff" novalidate autocomplete="off">${renderFields(schema)}<div class="err" id="fe" role="alert"></div></form></div>
   <p class="hint" style="margin:10px 2px 0">Kolom bertanda * wajib diisi.</p>
-  <div class="bar"><button class="btn" id="sb" form="ff">Simpan</button></div>`;
+  <div class="bar"><button class="btn" id="sb" form="ff">${esc(o.btn || "Simpan")}</button></div>`;
   const form = $("#ff"), btn = $("#sb");
-  wire(form, schema, extra);
+  wire(form, schema);
   startLoc();
   let busy = false;
   form.onsubmit = async e => {
@@ -471,23 +468,23 @@ function formShell(title, sub, schema, extra, onSubmit, o = {}) {
     const { data, errs } = collect(form, schema);
     const all = errs.length ? errs : (o.check ? o.check(data) : []);
     if (all.length) { showErrors(form, all); return; }
-    busy = true; btn.disabled = true; btn.textContent = "Menyimpan…";
+    busy = true; btn.disabled = true; btn.textContent = o.busy || "Menyimpan…";
     try {
       if (!loc) loc = await getLoc(5000);
       const ok = onSubmit(data);
       if (ok === false) throw new Error("gagal");
     } catch (err) {
-      busy = false; btn.disabled = false; btn.textContent = "Simpan";
+      busy = false; btn.disabled = false; btn.textContent = o.btn || "Simpan";
       toast("Data belum tersimpan. Coba tekan Simpan lagi.");
     }
   };
 }
 
-/* ---------- Pedagang ---------- */
+/* ---------- Pelaku usaha ---------- */
 function vLogin() {
   screen = "login";
   view.innerHTML = `${back()}
-  <div class="ph"><h1>Masuk pedagang</h1><p>Gunakan akun Gmail Anda. Email dipakai sebagai ID unik pedagang. Cukup masuk satu kali di perangkat ini.</p></div>
+  <div class="ph"><h1>Masuk pelaku usaha</h1><p>Gunakan akun Gmail Anda. Email dipakai sebagai ID unik pelaku usaha. Cukup masuk satu kali di perangkat ini.</p></div>
   <div class="panel pad"><div id="gbtn" style="margin-bottom:12px"></div>
     <form id="lf" novalidate><label class="f">Gmail<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="nama@gmail.com" value="${esc(ls.get("gsmp_email", ""))}"></label>
     <div class="err" id="le" role="alert"></div><button class="btn">Lanjut</button></form></div>`;
@@ -503,7 +500,7 @@ async function loginAs(em) {
   emailSession = canonEmail(em);
   ls.set("gsmp_email", emailSession);
   const t = ++routeToken;
-  vLoading("Memeriksa data pedagang…");
+  vLoading("Memeriksa data pelaku usaha…");
   await mergeServer(emailSession);
   if (t !== routeToken) return;
   vMerchant();
@@ -523,13 +520,13 @@ function initGoogle() {
   };
   document.head.appendChild(s);
 }
-// Masuk otomatis: email terakhir diingat, jadi besok pedagang langsung ke form harian.
+// Masuk otomatis: email terakhir diingat, jadi besok pelaku usaha langsung ke form harian.
 async function enterMerchant(token) {
   if (!emailSession) { const saved = ls.get("gsmp_email", ""); if (isEmail(saved)) emailSession = saved; }
   if (!emailSession) return vLogin();
   const em = emailSession;
   if (!getM(em).identitas && C.APPS_SCRIPT_URL && navigator.onLine) {
-    vLoading("Memeriksa data pedagang…");
+    vLoading("Memeriksa data pelaku usaha…");
     await mergeServer(em);
     if (token !== routeToken) return;
     return vMerchant();
@@ -544,11 +541,11 @@ function vMerchant() {
   if (!emailSession) return vLogin();
   const m = getM(emailSession);
   if (!m.identitas) return vIdentitas();
-  if (m.kar[today()] !== undefined) return vDone("pedagang", true);
+  if (m.kar[today()] !== undefined) return vDone("pelaku", true);
   return vKarakteristik();
 }
 function vIdentitas() {
-  formShell("Identitas usaha", "Diisi satu kali saja, pada hari pertama.", S_IDENT, {}, data => {
+  formShell("Identitas usaha", "Diisi satu kali saja, pada hari pertama.", S_IDENT, data => {
     // satu kolom rincian: makanan/minuman/rokok atau barang/jasa
     data.jenis_usaha_rinci = data.jenis_dijual || data.jenis_barang_jasa || "";
     delete data.jenis_dijual; delete data.jenis_barang_jasa;
@@ -556,16 +553,14 @@ function vIdentitas() {
     if (!rec) return false;
     const m = getM(emailSession); m.identitas = true; setM(emailSession, m);
     vKarakteristik(true);
-  }, { step: 1, who: emailSession });
+  }, { step: 1, who: emailSession, btn: "Lanjut", busy: "Memproses…" });
 }
 function vKarakteristik(first) {
-  const kar = getM(emailSession).kar;
-  const prev = Object.keys(kar).reduce((a, d) => a + rp(kar[d]), 0);
-  formShell("Karakteristik usaha", (first ? "Identitas tersimpan. " : "") + "Diisi satu kali setiap hari.", S_KAR, { prevOmzet: prev }, data => {
+  formShell("Karakteristik usaha", (first ? "Identitas tersimpan. " : "") + "Diisi satu kali setiap hari.", S_KAR, data => {
     const rec = enqueue("karakteristik", emailSession, data);
     if (!rec) return false;
-    const m = getM(emailSession); m.kar[rec.date] = data.omzet_harian; setM(emailSession, m);
-    vDone("pedagang");
+    const m = getM(emailSession); m.kar[rec.date] = 1; setM(emailSession, m);
+    vDone("pelaku");
   }, Object.assign({ who: emailSession }, first ? { step: 2 } : {}));
 }
 
@@ -590,7 +585,7 @@ function vPengunjung() {
     view.innerHTML = `${back()}<div class="ph"><h1>Form pengunjung</h1></div>${qrPanel()}${doneHtml("pengunjung", true)}`;
     bindQr(); updStatus(); return;
   }
-  formShell("Form pengunjung", C.BATAS_PENGUNJUNG_PER_HARI ? "Diisi satu kali per hari." : "Isi sesuai jawaban pengunjung.", S_PENG, {}, data => {
+  formShell("Form pengunjung", C.BATAS_PENGUNJUNG_PER_HARI ? "Diisi satu kali per hari." : "Isi sesuai jawaban pengunjung.", S_PENG, data => {
     const rec = enqueue("pengunjung", "", data);
     if (!rec) return false;
     const v = ls.get("gsmp_vis", {}); v[rec.date] = 1; ls.set("gsmp_vis", v);
@@ -601,25 +596,26 @@ function vPengunjung() {
 function doneHtml(role, already) {
   const again = role === "pengunjung" && !C.BATAS_PENGUNJUNG_PER_HARI && !already;
   return `<div class="panel done"><div class="ring">${ic("check")}</div><h2>${already ? "Sudah mengisi hari ini" : "Terima kasih"}</h2>
-  <p>${already ? "Form hanya dapat diisi sekali dalam sehari. " : "Data Anda tersimpan. "}${role === "pedagang" ? "Silakan kembali besok untuk mengisi karakteristik usaha harian." : (already ? "" : "Selamat menikmati Gebyar Semarak Merah Putih.")}</p>
+  <p>${already ? "Form hanya dapat diisi sekali dalam sehari. " : "Data Anda tersimpan. "}${role === "pelaku" ? "Silakan kembali besok untuk mengisi karakteristik usaha harian." : (already ? "" : "Selamat menikmati Gebyar Semarak Merah Putih.")}</p>
   <p class="hint" id="syncNote">${esc(syncNoteText())}</p>
   ${again ? '<button class="btn" data-go="pengunjung" style="margin-bottom:10px">Isi untuk pengunjung berikutnya</button>' : ""}
   <button class="btn sec" data-go="">Kembali ke beranda</button></div>`;
 }
 function vDone(role, already) {
   screen = "done";
-  view.innerHTML = `${role === "pedagang" ? brand(emailSession) : ""}${doneHtml(role, already)}`;
+  view.innerHTML = `${role === "pelaku" ? brand(emailSession) : ""}${doneHtml(role, already)}`;
 }
 
 /* ---------- Router ---------- */
 let routeToken = 0;
 function route() {
-  const raw = (location.hash || "").replace(/^#\/?/, "");
-  const h = raw === "pedagang" || raw === "pengunjung" ? raw : "";
+  let raw = (location.hash || "").replace(/^#\/?/, "");
+  if (raw === "pedagang") { raw = "pelaku-usaha"; history.replaceState(null, "", "#pelaku-usaha"); } // tautan lama
+  const h = raw === "pelaku-usaha" || raw === "pengunjung" ? raw : "";
   document.body.dataset.view = h || "home";
   const token = ++routeToken;
   window.scrollTo(0, 0);
-  if (h === "pedagang") return enterMerchant(token);
+  if (h === "pelaku-usaha") return enterMerchant(token);
   if (h === "pengunjung") return vPengunjung();
   vHome();
 }

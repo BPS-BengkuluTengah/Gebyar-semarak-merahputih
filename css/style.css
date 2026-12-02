@@ -74,6 +74,8 @@ h3.sec{margin:22px 0 12px;padding-top:16px;border-top:1px solid rgba(200,16,46,.
 .panel>form>*:first-child{margin-top:12px}
 .panel>form>h3.sec:first-child{border-top:0;padding-top:0;margin-top:16px}
 
+h4.sub{margin:18px 0 8px;font-size:15px;font-weight:700;letter-spacing:-.01em;color:var(--ink)}
+h3.sec+h4.sub{margin-top:4px}
 label.f{display:block;margin-bottom:14px;font-size:14px;font-weight:600;color:var(--ink)}
 label.f .h,.f .h{display:block;font-weight:400;color:var(--mut);font-size:12.5px;margin-top:1px}
 .rq{color:var(--red)}

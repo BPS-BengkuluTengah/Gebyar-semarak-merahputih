@@ -1,4 +1,4 @@
-const CACHE = "gsmp-v7";
+const CACHE = "gsmp-v8";
 const ASSETS = ["./", "index.html", "css/style.css", "js/app.js", "js/config.js", "js/qrcode.js", "manifest.webmanifest",
   "assets/logo-bps.png", "assets/logo-mark.png", "assets/icon-192.png", "assets/icon-512.png", "assets/icon-maskable-512.png"];
 // cache: "reload" -> selalu ambil berkas terbaru dari server (lewati cache HTTP browser/GitHub Pages)
