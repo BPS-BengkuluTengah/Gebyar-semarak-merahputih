@@ -1,11 +1,8 @@
 importScripts("js/config.js", "js/core.js");
 
-const CACHE = "gsmp-v9";
+const CACHE = "gsmp-v10";
 const ASSETS = ["./", "index.html", "css/style.css", "js/app.js", "js/core.js", "js/config.js", "js/qrcode.js", "manifest.webmanifest",
-  "assets/logo-bps.png", "assets/logo-mark.png", "assets/icon-192.png", "assets/icon-512.png", "assets/icon-maskable-512.png",
-  "assets/fonts/inter-latin-400-normal.woff2", "assets/fonts/inter-latin-500-normal.woff2", "assets/fonts/inter-latin-600-normal.woff2",
-  "assets/fonts/inter-latin-700-normal.woff2", "assets/fonts/playfair-display-latin-700-normal.woff2",
-  "assets/fonts/playfair-display-latin-800-normal.woff2", "assets/fonts/playfair-display-latin-700-italic.woff2"];
+  "assets/logo-bps.png", "assets/logo-mark.png", "assets/icon-192.png", "assets/icon-512.png", "assets/icon-maskable-512.png"];
 
 // cache: "reload" -> selalu ambil berkas terbaru dari server (lewati cache HTTP browser/GitHub Pages)
 self.addEventListener("install", e => {
