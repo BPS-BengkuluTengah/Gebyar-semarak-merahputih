@@ -1,6 +1,6 @@
-const CACHE = "gsmp-v5";
+const CACHE = "gsmp-v6";
 const ASSETS = ["./", "index.html", "css/style.css", "js/app.js", "js/config.js", "js/qrcode.js", "manifest.webmanifest",
-  "assets/logo-bps.svg", "assets/icon-192.png", "assets/icon-512.png", "assets/icon-maskable-512.png"];
+  "assets/logo-bps.png", "assets/logo-mark.png", "assets/icon-192.png", "assets/icon-512.png", "assets/icon-maskable-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));

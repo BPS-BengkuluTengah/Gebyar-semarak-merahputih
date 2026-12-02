@@ -12,7 +12,7 @@ const ls = {
   set: (k, v) => localStorage.setItem(k, JSON.stringify(v))
 };
 const deviceId = ls.get("gsmp_device") || (() => { const i = uuid(); ls.set("gsmp_device", i); return i; })();
-const LOGO = "assets/logo-bps.svg";
+const LOGO = "assets/logo-bps.png";
 const P = {
   store: '<path d="M3 9l1.6-5h14.8L21 9"/><path d="M4.5 9v11h15V9"/><path d="M9.5 20v-6h5v6"/><path d="M3 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14c2.7 0 4.5 1.8 4.5 4.5"/>',

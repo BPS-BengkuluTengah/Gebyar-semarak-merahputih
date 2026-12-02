@@ -14,7 +14,7 @@ data dikirim otomatis ke Google Spreadsheet (beberapa sheet) lewat Google Apps S
 1. Buat Google Spreadsheet → Extensions › Apps Script → tempel `apps-script/Code.gs` → jalankan `setup` sekali.
 2. Deploy › New deployment › Web app (Execute as: Me; Access: Anyone) → salin URL ke `js/config.js` (`APPS_SCRIPT_URL`).
 3. Hosting statis HTTPS (GitHub Pages/Netlify/dsb.) dari folder ini. Buka sekali saat online agar tersimpan untuk offline, lalu "Pasang aplikasi".
-4. Ganti `assets/logo-bps.svg` dengan logo resmi BPS (file placeholder saat ini). Bila ganti nama/format, ubah juga `LOGO` di `js/app.js` dan daftar `ASSETS` di `sw.js` (naikkan `CACHE`).
+4. Logo ada di `assets/logo-bps.png` (lengkap) dan `assets/logo-mark.png` (lambang untuk header/ikon). Bila diganti, naikkan `CACHE` di `sw.js`.
 5. (Opsional) Untuk WebView/APK, bungkus URL hosting dengan TWA/Bubblewrap atau WebView sederhana.
 
 Sheet yang dibuat: `Identitas_Usaha`, `Karakteristik_Usaha`, `Pengunjung`, `Log_Error`.
