@@ -1,4 +1,4 @@
-const CACHE = "gsmp-v2";
+const CACHE = "gsmp-v3";
 const ASSETS = ["./", "index.html", "css/style.css", "js/app.js", "js/config.js", "js/qrcode.js", "manifest.webmanifest",
   "assets/logo-bps.svg", "assets/icon-192.png", "assets/icon-512.png", "assets/icon-maskable-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
