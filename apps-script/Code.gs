@@ -1,82 +1,156 @@
 /**
  * Gebyar Semarak Merah Putih — backend Google Apps Script.
- * Pasang di Spreadsheet: Extensions > Apps Script. Deploy > New deployment > Web app
- * (Execute as: Me, Who has access: Anyone). Salin URL ke js/config.js (APPS_SCRIPT_URL).
  *
- * Sheet otomatis dibuat: Identitas_Usaha, Karakteristik_Usaha, Pengunjung, Log_Error.
- * Idempotent: data yang sama (id sama / kunci sama) tidak dihitung ganda.
+ * Pasang di Spreadsheet: Extensions > Apps Script. Tempel seluruh isi berkas ini, jalankan `setup` sekali,
+ * lalu Deploy > Manage deployments > (ikon pensil) > Version: New version > Deploy
+ * (Execute as: Me, Who has access: Anyone). Salin URL /exec ke js/config.js (APPS_SCRIPT_URL).
+ *
+ * Sheet dibuat otomatis: Identitas_Usaha, Karakteristik_Usaha, Pengunjung, Log_Error.
+ * Idempotent: data dengan id yang sama, atau kunci yang sama, tidak dicatat dua kali.
+ *   - identitas     : satu per email
+ *   - karakteristik : satu per email per tanggal
+ *   - pengunjung    : satu per perangkat per tanggal (bila batas aktif), kalau tidak satu per id
  */
 var SHEETS = {
   identitas:     { name: 'Identitas_Usaha',     key: function (r) { return r.email; } },
   karakteristik: { name: 'Karakteristik_Usaha', key: function (r) { return r.email + '|' + r.date; } },
-  pengunjung:    { name: 'Pengunjung',          key: function (r) { return r.device + '|' + r.date; } }
+  pengunjung:    { name: 'Pengunjung',          key: function (r) { return r.batas === false ? r.id : r.device + '|' + r.date; } }
 };
 var COMMON = ['id', 'kunci', 'diterima', 'tanggal', 'waktu_input', 'email', 'perangkat', 'lat', 'lng', 'akurasi_m'];
+var MAX_BODY = 30000;
 
 function doPost(e) {
   var lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+  try { lock.waitLock(30000); } catch (x) { return out({ ok: false, status: 'busy', message: 'server sibuk, coba lagi' }); }
   try {
-    var r = JSON.parse(e.postData.contents);
+    var raw = e && e.postData ? e.postData.contents : '';
+    if (!raw || raw.length > MAX_BODY) return out({ ok: false, status: 'invalid', message: 'data tidak valid' });
+    var r = JSON.parse(raw);
+    var bad = validate_(r);
+    if (bad) return out({ ok: false, status: 'invalid', message: bad });
+    if (r.email) r.email = canon_(r.email);
+
     var cfg = SHEETS[r.type];
-    if (!cfg) return out({ ok: false, status: 'error', message: 'tipe tidak dikenal' });
     var sh = getSheet_(cfg.name);
     var kunci = cfg.key(r);
-    var data = r.data || {};
-    var keys = Object.keys(data);
-    var headers = ensureHeaders_(sh, COMMON.concat(keys));
+    var data = {};
+    Object.keys(r.data).forEach(function (k) { if (/^[a-z0-9_]{1,40}$/.test(k)) data[k] = r.data[k]; });
+    var headers = ensureHeaders_(sh, COMMON.concat(Object.keys(data)));
     var idCol = headers.indexOf('id') + 1, kCol = headers.indexOf('kunci') + 1;
     var last = sh.getLastRow();
     if (last > 1) {
       var ids = sh.getRange(2, idCol, last - 1, 1).getValues();
       var ks = sh.getRange(2, kCol, last - 1, 1).getValues();
       for (var i = 0; i < ids.length; i++) {
-        if (ids[i][0] === r.id || ks[i][0] === kunci) return out({ ok: true, status: 'duplicate' });
+        if (String(ids[i][0]) === String(r.id) || String(ks[i][0]) === kunci) return out({ ok: true, status: 'duplicate' });
       }
     }
     var base = { id: r.id, kunci: kunci, diterima: new Date(), tanggal: r.date, waktu_input: r.ts, email: r.email,
                  perangkat: r.device, lat: r.lat, lng: r.lng, akurasi_m: r.acc };
-    var row = headers.map(function (h) { return h in base ? base[h] : (h in data ? data[h] : ''); });
-    sh.appendRow(row);
+    var row = headers.map(function (h) { return cell_(h in base ? base[h] : (h in data ? data[h] : '')); });
+    if (last + 1 > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 200);
+    sh.getRange(last + 1, 1, 1, row.length).setValues([row]);
     return out({ ok: true, status: 'saved' });
   } catch (err) {
-    try { getSheet_('Log_Error').appendRow([new Date(), String(err), e && e.postData ? e.postData.contents : '']); } catch (x) {}
+    try { logError_(String(err), e && e.postData ? e.postData.contents : ''); } catch (x) {}
     return out({ ok: false, status: 'error', message: String(err) });
   } finally { lock.releaseLock(); }
 }
 
-/** GET ?action=status&email=... → apakah identitas sudah ada & tanggal karakteristik yang sudah diisi. */
+/** GET ?action=status&email=... → apakah identitas sudah ada, tanggal & omzet karakteristik yang sudah diisi. */
 function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.action !== 'status' || !p.email) return out({ ok: true, app: 'Gebyar Semarak Merah Putih' });
-  var email = String(p.email).toLowerCase();
-  var res = { ok: true, identitas: false, tanggal_kar: [] };
+  var email = canon_(p.email);
+  var res = { ok: true, identitas: false, tanggal_kar: [], kar: [] };
   var ss = SpreadsheetApp.getActive();
   var s1 = ss.getSheetByName(SHEETS.identitas.name);
   if (s1 && s1.getLastRow() > 1) {
     var h1 = s1.getRange(1, 1, 1, s1.getLastColumn()).getValues()[0], c1 = h1.indexOf('email');
-    res.identitas = s1.getRange(2, c1 + 1, s1.getLastRow() - 1, 1).getValues().some(function (v) { return String(v[0]).toLowerCase() === email; });
+    if (c1 >= 0) {
+      res.identitas = s1.getRange(2, c1 + 1, s1.getLastRow() - 1, 1).getValues().some(function (v) { return canon_(v[0]) === email; });
+    }
   }
   var s2 = ss.getSheetByName(SHEETS.karakteristik.name);
   if (s2 && s2.getLastRow() > 1) {
-    var h2 = s2.getRange(1, 1, 1, s2.getLastColumn()).getValues()[0], ce = h2.indexOf('email'), ct = h2.indexOf('tanggal');
-    s2.getRange(2, 1, s2.getLastRow() - 1, s2.getLastColumn()).getValues().forEach(function (row) {
-      if (String(row[ce]).toLowerCase() === email) res.tanggal_kar.push(fmt_(row[ct]));
-    });
+    var h2 = s2.getRange(1, 1, 1, s2.getLastColumn()).getValues()[0];
+    var ce = h2.indexOf('email'), ct = h2.indexOf('tanggal'), co = h2.indexOf('omzet_harian');
+    if (ce >= 0 && ct >= 0) {
+      s2.getRange(2, 1, s2.getLastRow() - 1, s2.getLastColumn()).getValues().forEach(function (row) {
+        if (canon_(row[ce]) !== email) return;
+        var t = fmt_(row[ct]);
+        res.tanggal_kar.push(t);
+        res.kar.push({ t: t, o: co >= 0 ? (Number(row[co]) || 0) : 0 });
+      });
+    }
   }
   return out(res);
 }
 
-function fmt_(d) { return Object.prototype.toString.call(d) === '[object Date]' ? Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(d); }
+function validate_(r) {
+  if (!r || typeof r !== 'object') return 'format salah';
+  if (!SHEETS[r.type]) return 'tipe tidak dikenal';
+  if (!r.id || String(r.id).length > 80) return 'id tidak valid';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(r.date))) return 'tanggal tidak valid';
+  if (!r.device || String(r.device).length > 80) return 'perangkat tidak valid';
+  if (r.type !== 'pengunjung' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(r.email))) return 'email tidak valid';
+  if (!r.data || typeof r.data !== 'object' || Object.keys(r.data).length > 80) return 'data tidak valid';
+  return null;
+}
+
+/** Gmail tidak membedakan titik dan "+tag": samakan agar satu akun = satu ID. */
+function canon_(e) {
+  e = String(e || '').trim().toLowerCase();
+  var m = e.match(/^([^@\s]+)@(gmail\.com|googlemail\.com)$/);
+  if (!m) return e;
+  var local = m[1].split('+')[0].replace(/\./g, '');
+  return local ? local + '@gmail.com' : e;
+}
+
+/**
+ * Semua teks ditulis dengan awalan apostrof (disembunyikan Sheets) supaya tetap berupa teks:
+ * nol di depan nomor HP tidak hilang, "2026-12-02" tidak berubah jadi tanggal, dan isian yang
+ * diawali = + - @ tidak dijalankan sebagai rumus. Angka tetap disimpan sebagai angka.
+ */
+function cell_(v) {
+  if (v === null || v === undefined || v === '') return '';
+  if (typeof v === 'number' || typeof v === 'boolean') return v;
+  if (Object.prototype.toString.call(v) === '[object Date]') return v;
+  return "'" + String(v);
+}
+function fmt_(d) {
+  if (Object.prototype.toString.call(d) === '[object Date]') {
+    return Utilities.formatDate(d, SpreadsheetApp.getActive().getSpreadsheetTimeZone(), 'yyyy-MM-dd');
+  }
+  return String(d);
+}
 function getSheet_(name) { var ss = SpreadsheetApp.getActive(); return ss.getSheetByName(name) || ss.insertSheet(name); }
 function ensureHeaders_(sh, wanted) {
   var cur = sh.getLastColumn() ? sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].filter(String) : [];
   var changed = false;
-  wanted.forEach(function (h) { if (cur.indexOf(h) < 0) { cur.push(h); changed = true; } });
+  wanted.forEach(function (h) {
+    if (cur.indexOf(h) < 0) {
+      cur.push(h); changed = true;
+      if (h === 'diterima') sh.getRange(2, cur.length, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('yyyy-mm-dd hh:mm:ss');
+    }
+  });
   if (changed) { sh.getRange(1, 1, 1, cur.length).setValues([cur]).setFontWeight('bold'); sh.setFrozenRows(1); }
   return cur;
 }
+function logError_(msg, payload) {
+  var sh = getSheet_('Log_Error');
+  if (!sh.getLastRow()) sh.appendRow(['waktu', 'error', 'payload']);
+  sh.appendRow([new Date(), String(msg).slice(0, 500), String(payload).slice(0, 2000)]);
+}
 function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
-/** Jalankan sekali untuk membuat semua sheet. */
-function setup() { Object.keys(SHEETS).forEach(function (k) { ensureHeaders_(getSheet_(SHEETS[k].name), COMMON); }); getSheet_('Log_Error'); }
+/** Jalankan sekali (dan lagi setelah memperbarui kode ini): membuat semua sheet dan zona waktu WIB. */
+function setup() {
+  SpreadsheetApp.getActive().setSpreadsheetTimeZone('Asia/Jakarta');
+  Object.keys(SHEETS).forEach(function (k) {
+    var sh = getSheet_(SHEETS[k].name);
+    var hs = ensureHeaders_(sh, COMMON);
+    sh.getRange(2, hs.indexOf('diterima') + 1, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('yyyy-mm-dd hh:mm:ss');
+  });
+  if (!getSheet_('Log_Error').getLastRow()) getSheet_('Log_Error').appendRow(['waktu', 'error', 'payload']);
+}

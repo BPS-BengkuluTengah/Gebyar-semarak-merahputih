@@ -5,7 +5,7 @@ window.APP_CONFIG = {
   // (Opsional) Google OAuth Client ID agar email Gmail terisi otomatis lewat tombol "Masuk dengan Google".
   GOOGLE_CLIENT_ID: "",
   // Batasi 1 pengisian form pengunjung per perangkat per hari (sesuai ketentuan). Set false jika petugas
-  // mewawancarai banyak pengunjung dengan satu perangkat.
+  // mewawancarai banyak pengunjung dengan satu perangkat (server ikut menerima semuanya, tanpa batas).
   BATAS_PENGUNJUNG_PER_HARI: true,
   // URL publik aplikasi untuk QR Code. Kosongkan = otomatis memakai alamat halaman saat ini.
   PUBLIC_URL: ""
