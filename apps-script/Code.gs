@@ -13,7 +13,7 @@
  *   - karakteristik : satu per email per tanggal
  *   - pengunjung    : satu per perangkat per tanggal (bila batas aktif), kalau tidak satu per id
  */
-var VERSION = 3;
+var VERSION = 4;
 // cols = urutan kolom isian (sama dengan skema form di js/app.js); kolom lain yang muncul otomatis ditambahkan di kanan.
 var SHEETS = {
   identitas: {
@@ -47,6 +47,7 @@ function doPost(e) {
     var raw = e && e.postData ? e.postData.contents : '';
     if (!raw || raw.length > MAX_BODY) return out({ ok: false, status: 'invalid', message: 'data tidak valid' });
     var r = JSON.parse(raw);
+    normalize_(r);
     var bad = validate_(r);
     if (bad) return out({ ok: false, status: 'invalid', message: bad });
     if (r.email) r.email = canon_(r.email);
@@ -63,7 +64,7 @@ function doPost(e) {
       var ids = sh.getRange(2, idCol, last - 1, 1).getValues();
       var ks = sh.getRange(2, kCol, last - 1, 1).getValues();
       for (var i = 0; i < ids.length; i++) {
-        if (String(ids[i][0]) === String(r.id) || String(ks[i][0]) === kunci) return out({ ok: true, status: 'duplicate' });
+        if (unq_(ids[i][0]) === String(r.id) || unq_(ks[i][0]).replace(/\|'/g, '|') === kunci) return out({ ok: true, status: 'duplicate' });   // kunci lama bisa memuat apostrof di tengah
       }
     }
     var base = { id: r.id, kunci: kunci, diterima: new Date(), tanggal: r.date, waktu_input: r.ts, email: r.email,
@@ -89,7 +90,7 @@ function doGet(e) {
   if (s1 && s1.getLastRow() > 1) {
     var h1 = s1.getRange(1, 1, 1, s1.getLastColumn()).getValues()[0], c1 = h1.indexOf('email');
     if (c1 >= 0) {
-      res.identitas = s1.getRange(2, c1 + 1, s1.getLastRow() - 1, 1).getValues().some(function (v) { return canon_(v[0]) === email; });
+      res.identitas = s1.getRange(2, c1 + 1, s1.getLastRow() - 1, 1).getValues().some(function (v) { return canon_(unq_(v[0])) === email; });
     }
   }
   var s2 = ss.getSheetByName(SHEETS.karakteristik.name);
@@ -98,13 +99,22 @@ function doGet(e) {
     var ce = h2.indexOf('email'), ct = h2.indexOf('tanggal');
     if (ce >= 0 && ct >= 0) {
       s2.getRange(2, 1, s2.getLastRow() - 1, s2.getLastColumn()).getValues().forEach(function (row) {
-        if (canon_(row[ce]) === email) res.tanggal_kar.push(fmt_(row[ct]));
+        if (canon_(unq_(row[ce])) === email) res.tanggal_kar.push(fmt_(row[ct]));
       });
     }
   }
   return out(res);
 }
 
+/** Aplikasi mengirim teks berawalan apostrof (agar Sheets menyimpannya sebagai teks). Buang dulu sebelum diperiksa. */
+function unq_(v) { return typeof v === 'string' ? v.replace(/^'/, '') : (v === null || v === undefined ? '' : String(v)); }
+function normalize_(r) {
+  if (!r || typeof r !== 'object') return;
+  ['id', 'date', 'ts', 'email', 'device'].forEach(function (k) { if (typeof r[k] === 'string') r[k] = r[k].replace(/^'/, ''); });
+  if (r.data && typeof r.data === 'object') {
+    Object.keys(r.data).forEach(function (k) { if (typeof r.data[k] === 'string') r.data[k] = r.data[k].replace(/^'/, ''); });
+  }
+}
 function validate_(r) {
   if (!r || typeof r !== 'object') return 'format salah';
   if (!SHEETS[r.type]) return 'tipe tidak dikenal';
@@ -126,7 +136,7 @@ function canon_(e) {
 }
 
 /**
- * Semua teks ditulis dengan awalan apostrof (disembunyikan Sheets) supaya tetap berupa teks:
+ * Semua teks ditulis dengan SATU awalan apostrof (disembunyikan Sheets) supaya tetap berupa teks:
  * nol di depan nomor HP tidak hilang, "2026-12-02" tidak berubah jadi tanggal, dan isian yang
  * diawali = + - @ tidak dijalankan sebagai rumus. Angka tetap disimpan sebagai angka.
  */
@@ -137,6 +147,7 @@ function cell_(v) {
   return "'" + String(v);
 }
 function fmt_(d) {
+  if (typeof d === 'string') return d.replace(/^'/, '');
   if (Object.prototype.toString.call(d) === '[object Date]') {
     return Utilities.formatDate(d, SpreadsheetApp.getActive().getSpreadsheetTimeZone(), 'yyyy-MM-dd');
   }
@@ -149,11 +160,11 @@ function ensureHeaders_(sh, wanted) {
   wanted.forEach(function (h) {
     if (cur.indexOf(h) < 0) {
       cur.push(h); changed = true;
-      if (h === 'diterima') sh.getRange(2, cur.length, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('yyyy-mm-dd hh:mm:ss');
+      if (h === 'diterima') { try { sh.getRange(2, cur.length, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('yyyy-mm-dd hh:mm:ss'); } catch (x) {} }
     }
   });
   if (changed) {
-    if (cur.length > sh.getMaxColumns()) sh.insertColumnsAfter(sh.getMaxColumns(), cur.length - sh.getMaxColumns());
+    try { if (cur.length > sh.getMaxColumns()) sh.insertColumnsAfter(sh.getMaxColumns(), cur.length - sh.getMaxColumns()); } catch (x) {}
     sh.getRange(1, 1, 1, cur.length).setValues([cur]).setFontWeight('bold');
     sh.setFrozenRows(1);
   }
@@ -168,11 +179,31 @@ function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setM
 
 /** Jalankan sekali (dan lagi setelah memperbarui kode ini): membuat semua sheet dan zona waktu WIB. */
 function setup() {
-  SpreadsheetApp.getActive().setSpreadsheetTimeZone('Asia/Jakarta');
+  try { SpreadsheetApp.getActive().setSpreadsheetTimeZone('Asia/Jakarta'); } catch (x) {}
   Object.keys(SHEETS).forEach(function (k) {
     var sh = getSheet_(SHEETS[k].name);
     var hs = ensureHeaders_(sh, COMMON.concat(SHEETS[k].cols));
-    sh.getRange(2, hs.indexOf('diterima') + 1, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('yyyy-mm-dd hh:mm:ss');
+    try { sh.getRange(2, hs.indexOf('diterima') + 1, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('yyyy-mm-dd hh:mm:ss'); } catch (x) {}
   });
   if (!getSheet_('Log_Error').getLastRow()) getSheet_('Log_Error').appendRow(['waktu', 'error', 'payload']);
+  try { selfTest(); } catch (x) { Logger.log('selfTest gagal: ' + x); }
+}
+
+/**
+ * Uji mandiri: memastikan Google Sheets menyimpan teks berawalan apostrof sebagai teks (nol di depan no HP, tanggal, "=").
+ * Jalankan dari editor Apps Script (Run > selfTest), lalu lihat hasilnya di Execution log. Sheet sementara dihapus lagi.
+ */
+function selfTest() {
+  var ss = SpreadsheetApp.getActive(), name = '_uji_sementara', res = [];
+  var sh = ss.getSheetByName(name) || ss.insertSheet(name);
+  try {
+    sh.getRange(1, 1, 1, 4).setValues([["'0812000123", "'2026-12-02", "'=1+1", 12345]]);
+    var v = sh.getRange(1, 1, 1, 4).getValues()[0];
+    res.push('No HP tetap teks: ' + (v[0] === '0812000123' ? 'OK' : 'GAGAL (' + v[0] + ')'));
+    res.push('Tanggal tetap teks: ' + (v[1] === '2026-12-02' ? 'OK' : 'GAGAL (' + v[1] + ')'));
+    res.push('Rumus tidak dijalankan: ' + (v[2] === '=1+1' ? 'OK' : 'GAGAL (' + v[2] + ')'));
+    res.push('Angka tetap angka: ' + (typeof v[3] === 'number' ? 'OK' : 'GAGAL'));
+  } finally { ss.deleteSheet(sh); }
+  Logger.log(res.join('\n'));
+  return res;
 }
