@@ -39,6 +39,7 @@ Buku panduan pengguna (PDF): `docs/Buku-Panduan-Gebyar-Semarak-Merah-Putih.pdf`.
 6. (Opsional) Untuk WebView/APK, bungkus URL hosting dengan TWA/Bubblewrap atau WebView sederhana.
 
 Sheet yang dibuat: `Identitas_Usaha`, `Karakteristik_Usaha`, `Pengunjung`, `Log_Error`. Kolom isian dibuat lengkap dan berurutan oleh `setup`.
+**Tampilan tabel:** menu **Gebyar › Rapikan tampilan tabel** (muncul otomatis saat spreadsheet dibuka; juga dijalankan oleh `setup`) memberi header berwarna, lebar kolom, format Rp, baris selang-seling, filter, dan menyembunyikan kolom teknis (`id`, `kunci`, `perangkat`; buka lagi lewat **Tampilkan kolom teknis**).
 **Mulai dari kosong** (misalnya setelah uji coba): hapus ketiga sheet data, lalu jalankan `setup`.
 
 ## Struktur berkas

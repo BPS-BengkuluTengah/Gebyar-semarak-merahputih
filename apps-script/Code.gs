@@ -167,6 +167,7 @@ function ensureHeaders_(sh, wanted) {
     try { if (cur.length > sh.getMaxColumns()) sh.insertColumnsAfter(sh.getMaxColumns(), cur.length - sh.getMaxColumns()); } catch (x) {}
     sh.getRange(1, 1, 1, cur.length).setValues([cur]).setFontWeight('bold');
     sh.setFrozenRows(1);
+    try { formatSheet_(sh); } catch (x) {}   // kolom baru ikut dirapikan (kosmetik; tak boleh menggagalkan penulisan data)
   }
   return cur;
 }
@@ -187,6 +188,7 @@ function setup() {
   });
   if (!getSheet_('Log_Error').getLastRow()) getSheet_('Log_Error').appendRow(['waktu', 'error', 'payload']);
   try { selfTest(); } catch (x) { Logger.log('selfTest gagal: ' + x); }
+  try { rapikanTampilan(); } catch (x) { Logger.log('rapikanTampilan gagal: ' + x); }
 }
 
 /**
@@ -206,4 +208,83 @@ function selfTest() {
   } finally { ss.deleteSheet(sh); }
   Logger.log(res.join('\n'));
   return res;
+}
+
+/* ===================== Tampilan tabel ===================== */
+var RUPIAH = ['pendapatan_harian', 'omzet_harian', 'biaya_tenaga_kerja', 'biaya_produksi', 'op_sewa_lapak', 'op_internet', 'op_listrik',
+              'op_parkir', 'op_kebersihan', 'op_total', 'pengeluaran_harian', 'pg_makan_minum', 'pg_belanja', 'pg_transport', 'pg_parkir',
+              'pg_lainnya', 'pg_total', 'nilai_produk_lokal'];
+var LEBAR = { id: 90, kunci: 120, diterima: 135, tanggal: 85, waktu_input: 135, email: 190, perangkat: 100, lat: 80, lng: 85, akurasi_m: 75,
+              nama_pelaku: 150, nama_usaha: 160, nama: 160, jenis_usaha: 230, jenis_usaha_rinci: 150, kegiatan_usaha: 280, no_hp: 115,
+              asal_desa: 130, asal_kabupaten: 130, asal_domisili: 130, metode_pembayaran: 190, metode_pengumpulan: 150, tujuan: 240,
+              dom_desa: 120, dom_kecamatan: 120, dom_kabupaten: 130, pekerjaan: 160 };
+var TEKS_PANJANG = ['jenis_usaha', 'kegiatan_usaha', 'metode_pembayaran', 'tujuan'];
+var TEKNIS = ['id', 'kunci', 'perangkat'];   // kolom teknis: disembunyikan (data tetap ada; bisa dibuka lagi lewat menu Tampilkan kolom)
+
+/** Merapikan satu sheet: header berwarna, lebar kolom, format rupiah/angka, baris selang-seling, header beku, filter. */
+function formatSheet_(sh) {
+  var lastCol = sh.getLastColumn();
+  if (!lastCol) return;
+  var heads = sh.getRange(1, 1, 1, lastCol).getValues()[0];
+  var rows = Math.max(sh.getMaxRows(), 2), common = COMMON;
+  var all = sh.getRange(1, 1, rows, lastCol);
+  all.setFontFamily('Arial').setFontSize(10).setVerticalAlignment('middle').setFontColor('#1b1417');
+  // header
+  var hd = sh.getRange(1, 1, 1, lastCol);
+  hd.setFontWeight('bold').setFontColor('#ffffff').setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
+  sh.setRowHeight(1, 38);
+  sh.setFrozenRows(1);
+  heads.forEach(function (h, i) {
+    var c = i + 1, key = String(h);
+    var isCommon = common.indexOf(key) >= 0;
+    sh.getRange(1, c).setBackground(isCommon ? '#6b5f64' : '#c8102e');
+    if (LEBAR[key]) sh.setColumnWidth(c, LEBAR[key]); else sh.setColumnWidth(c, RUPIAH.indexOf(key) >= 0 ? 120 : 105);
+    var body = sh.getRange(2, c, rows - 1, 1);
+    if (RUPIAH.indexOf(key) >= 0) body.setNumberFormat('"Rp" #,##0').setHorizontalAlignment('right');
+    else if (key === 'lat' || key === 'lng') body.setNumberFormat('0.000000').setHorizontalAlignment('right');
+    else if (key === 'diterima') body.setNumberFormat('dd/mm/yyyy hh:mm:ss').setHorizontalAlignment('center');
+    else if (key === 'tanggal' || key === 'waktu_input') body.setHorizontalAlignment('center');
+    else if (['akurasi_m', 'umur', 'lama_usaha', 'rencana_lama_usaha', 'tk_dibayar', 'tk_tidak_dibayar', 'jumlah_transaksi', 'ukuran_rombongan',
+              'frekuensi_kunjungan', 'lama_jam', 'lama_menit'].indexOf(key) >= 0) body.setHorizontalAlignment('center');
+    else body.setHorizontalAlignment('left');
+    body.setWrap(TEKS_PANJANG.indexOf(key) >= 0);
+  });
+  // baris selang-seling (menyambung otomatis ke baris baru)
+  sh.getBandings().forEach(function (b) { b.remove(); });
+  var bd = sh.getRange(1, 1, rows, lastCol).applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREY, true, false);
+  bd.setHeaderRowColor('#c8102e').setFirstRowColor('#ffffff').setSecondRowColor('#fdf1f2');
+  heads.forEach(function (h, i) { sh.getRange(1, i + 1).setBackground(common.indexOf(String(h)) >= 0 ? '#6b5f64' : '#c8102e'); });
+  // garis halus
+  sh.getRange(1, 1, rows, lastCol).setBorder(true, true, true, true, true, true, '#e5d5d8', SpreadsheetApp.BorderStyle.SOLID);
+  // filter pada header
+  try { if (!sh.getFilter()) sh.getRange(1, 1, rows, lastCol).createFilter(); } catch (x) {}
+  // kolom teknis disembunyikan
+  heads.forEach(function (h, i) { if (TEKNIS.indexOf(String(h)) >= 0) { try { sh.hideColumns(i + 1); } catch (x) {} } });
+  try { sh.setTabColor(sh.getName() === 'Log_Error' ? '#6b5f64' : '#c8102e'); } catch (x) {}
+}
+
+/** Menu di spreadsheet: Gebyar > Rapikan tampilan. Dijalankan otomatis saat spreadsheet dibuka. */
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('Gebyar')
+    .addItem('Rapikan tampilan tabel', 'rapikanTampilan')
+    .addItem('Tampilkan kolom teknis', 'tampilkanKolomTeknis')
+    .addItem('Cek sistem (selfTest)', 'jalankanSelfTest')
+    .addToUi();
+}
+function rapikanTampilan() {
+  var ss = SpreadsheetApp.getActive(), n = 0;
+  Object.keys(SHEETS).forEach(function (k) { var sh = ss.getSheetByName(SHEETS[k].name); if (sh) { formatSheet_(sh); n++; } });
+  var le = ss.getSheetByName('Log_Error'); if (le && le.getLastColumn()) { formatSheet_(le); n++; }
+  try { ss.toast('Tampilan ' + n + ' sheet dirapikan.', 'Gebyar', 5); } catch (x) {}
+}
+function tampilkanKolomTeknis() {
+  var ss = SpreadsheetApp.getActive();
+  Object.keys(SHEETS).forEach(function (k) {
+    var sh = ss.getSheetByName(SHEETS[k].name); if (!sh || !sh.getLastColumn()) return;
+    sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].forEach(function (h, i) { if (TEKNIS.indexOf(String(h)) >= 0) sh.showColumns(i + 1); });
+  });
+}
+function jalankanSelfTest() {
+  var r = selfTest();
+  try { SpreadsheetApp.getActive().toast(r.join(' | '), 'Hasil selfTest', 15); } catch (x) {}
 }
