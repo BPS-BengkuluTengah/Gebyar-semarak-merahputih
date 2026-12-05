@@ -93,4 +93,4 @@ Buku panduan pengguna (PDF): `docs/Buku-Panduan-Gebyar-Semarak-Merah-Putih.pdf` 
 - Hari mengikuti jam HP; pastikan jam otomatis aktif. Bila aplikasi terbuka saat tengah malam, layar "selesai" otomatis berganti ke form hari baru.
 - Data yang masih menunggu kirim hanya ada di HP itu (tombol "N belum terkirim" di pojok atas). Jangan hapus data browser atau uninstall sebelum terkirim.
 - Nama pelaku usaha disimpan apa adanya; lakukan pengkodean saat rilis data.
-- Spreadsheet memuat nama, nomor HP, dan lokasi: batasi berbagi hanya untuk petugas berwenang. Akses "Anyone" hanya untuk Web app penerima data.
+- Spreadsheet memuat nama, nomor HP, dan lokasi: batasi berbagi hanya untuk petugas berwenang. Akses "Anyone" hanya untuk Web app penerima data
