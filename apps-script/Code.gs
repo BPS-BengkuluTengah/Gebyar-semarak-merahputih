@@ -646,10 +646,15 @@ function tulisRekap_(ix) {
 var FONT = 'Inter', FONT_JUDUL = 'Poppins';
 var W_ = { merah: '#c8102e', merahTua: '#8f0b21', tinta: '#1f1a1c', abu: '#6b6266', abuMuda: '#9a9094', garis: '#ece3e5',
   latar: '#f6f2f3', putih: '#ffffff', lembut: '#fbeff1', hijau: '#15803d', hijauMuda: '#dcfce7', merahMuda: '#fee2e2', biru: '#0a5ca8', oranye: '#f58220' };
-var KOL_DASH = 13, LEBAR_KISI = 96;
+var KOL_DASH = 13, LEBAR_KISI = 96, KOL_BANTU = 14, N_BANTU = 4;   // kolom N-Q: salinan data untuk grafik (disembunyikan)
 var RP = '"Rp" #,##0', ANGKA = '#,##0', PERSEN = '0.0%', DES1 = '#,##0.0';
 
-function kol_(c) { return String.fromCharCode(64 + c); }
+function batang_(v, maks) {
+  if (!(v > 0) || !(maks > 0)) return '';
+  var n = Math.max(1, Math.round(v / maks * 12)), s = '';
+  for (var i = 0; i < n; i++) s += '\u2588';
+  return s;
+}
 function cukupBaris_(sh, n) { if (sh.getMaxRows() < n) sh.insertRowsAfter(sh.getMaxRows(), n - sh.getMaxRows()); }
 function num_(v) {
   if (typeof v === 'number') return isFinite(v) ? v : 0;
@@ -896,6 +901,9 @@ function tulisDashboard_(ix) {
     if (b.kanan) hKanan = tabel_(sh, r, 8, b.kanan);
     else if (b.grafik && b.kiri.rows.length) {
       var tinggiBaris = 15;
+      // salinan data grafik di kolom bantu: label + nilai bersebelahan (grafik tidak bisa membaca sel gabungan dengan rapi)
+      sh.getRange(r + 1, KOL_BANTU, b.kiri.rows.length + 1, 1 + b.grafik.seri).setValues([b.kiri.head.slice(0, 1 + b.grafik.seri)].concat(b.kiri.rows)
+        .map(function (row) { return row.slice(0, 1 + b.grafik.seri).map(function (v) { return typeof v === 'string' ? cell_(v) : v; }); }));
       grafik.push({ jenis: b.grafik.jenis, judul: b.kiri.judul, baris: r + 1, n: b.kiri.rows.length + 1, seri: b.grafik.seri, warna: b.grafik.warna, jangkar: r, tinggi: tinggiBaris * 21 + (hKiri > tinggiBaris ? 0 : 0) });
       hKanan = tinggiBaris;
     }
@@ -908,7 +916,7 @@ function tulisDashboard_(ix) {
   sh.getRange(r, 2).setWrap(true); sh.setRowHeight(r, 34);
 
   // grafik dibuat ulang hanya bila tata letaknya berubah (nilai di sel yang sama diperbarui otomatis oleh Sheets)
-  var sig = 'v6' + JSON.stringify(grafik.map(function (g) { return [g.jenis, g.baris, g.n, g.seri]; }));
+  var sig = 'v7' + JSON.stringify(grafik.map(function (g) { return [g.jenis, g.baris, g.n, g.seri]; }));
   var props = PropertiesService.getScriptProperties(), ada = sh.getCharts();
   if (props.getProperty('dash_sig') !== sig || ada.length !== grafik.length) {
     ada.forEach(function (c) { sh.removeChart(c); });
@@ -919,8 +927,10 @@ function tulisDashboard_(ix) {
 }
 
 function siapkanDash_(sh) {
-  if (sh.getMaxColumns() < KOL_DASH) sh.insertColumnsAfter(sh.getMaxColumns(), KOL_DASH - sh.getMaxColumns());
-  else if (sh.getMaxColumns() > KOL_DASH) sh.deleteColumns(KOL_DASH + 1, sh.getMaxColumns() - KOL_DASH);
+  var kol = KOL_BANTU + N_BANTU - 1;
+  if (sh.getMaxColumns() < kol) sh.insertColumnsAfter(sh.getMaxColumns(), kol - sh.getMaxColumns());
+  else if (sh.getMaxColumns() > kol) sh.deleteColumns(kol + 1, sh.getMaxColumns() - kol);
+  sh.hideColumns(KOL_BANTU, N_BANTU);
   cukupBaris_(sh, 420);
   var semua = sh.getRange(1, 1, sh.getMaxRows(), KOL_DASH);
   semua.breakApart();
@@ -968,7 +978,7 @@ function kartuBaris_(sh, r, kartu) {
 }
 /**
  * Tabel di kartu putih. c = kolom awal (2 kiri, 8 kanan). b.head = [label, nilai...], b.span = lebar kolom tiap isian (bawaan label 2,
- * nilai 1), b.bar = 1 menambah kolom batang (SPARKLINE) dari nilai pertama. Mengembalikan jumlah baris yang dipakai.
+ * nilai 1), b.bar = 1 menambah kolom batang teks dari nilai pertama. Mengembalikan jumlah baris yang dipakai.
  */
 function tabel_(sh, r, c, b) {
   var span = b.span || [b.spanLabel || 2].concat(b.head.slice(1).map(function () { return 1; }));
@@ -1014,21 +1024,20 @@ function tabel_(sh, r, c, b) {
   sh.getRange(r + 2, c, n, lebar).setWrap(true);
   if (b.wrap) sh.getRange(r + 2, c, n, lebar).setFontSize(9);
   try { sh.autoResizeRows(r + 2, n); } catch (x) {}
-  if (b.bar) {
-    var kv = c + span[0], maks = 0;
+  if (b.bar) {   // batang teks (tanpa rumus, jadi tidak bergantung pada pengaturan bahasa spreadsheet)
+    var maks = 0;
     b.rows.forEach(function (row) { maks = Math.max(maks, Number(row[1]) || 0); });
-    sh.getRange(r + 2, x, n, 1).setFormulas(b.rows.map(function (row, i) {
-      return ['=SPARKLINE(' + kol_(kv) + (r + 2 + i) + ',{"charttype","bar";"max",' + Math.max(maks, 1) + ';"color1","' + W_.merah + '"})'];
-    }));
+    sh.getRange(r + 2, x, n, 1).setValues(b.rows.map(function (row) { return [batang_(Number(row[1]) || 0, maks)]; }))
+      .setFontColor(W_.merah).setFontSize(8).setHorizontalAlignment('left').setWrap(false);
   }
   sh.getRange(r + 1 + n, c, 1, lebar).setBorder(null, null, true, null, null, null, W_.garis, SpreadsheetApp.BorderStyle.SOLID);
   return n + 3;
 }
 function buatGrafik_(sh, g) {
   var T = Charts.ChartType;
-  var kLabel = 2, kNilai = 4;   // tabel kiri: label di B (gabungan B:C), nilai mulai D
   var b = sh.newChart().setChartType(g.jenis === 'pie' ? T.PIE : (g.jenis === 'bar' ? T.BAR : T.COLUMN))
-    .addRange(sh.getRange(g.baris, kLabel, g.n, 1)).addRange(sh.getRange(g.baris, kNilai, g.n, g.seri)).setNumHeaders(1)
+    .addRange(sh.getRange(g.baris, KOL_BANTU, g.n, 1 + g.seri)).setNumHeaders(1)
+    .setHiddenDimensionStrategy(Charts.ChartHiddenDimensionStrategy.SHOW_BOTH)
     .setPosition(g.jangkar, 8, 4, 2)
     .setOption('title', g.judul).setOption('width', 6 * LEBAR_KISI - 8).setOption('height', g.tinggi || 310)
     .setOption('fontName', FONT).setOption('backgroundColor', W_.putih)

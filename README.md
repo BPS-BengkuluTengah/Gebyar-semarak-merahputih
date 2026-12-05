@@ -66,7 +66,7 @@ Buku panduan pengguna (PDF): `docs/Buku-Panduan-Gebyar-Semarak-Merah-Putih.pdf` 
   - **Pelaku usaha**: pengisian harian, **asal kabupaten/kota pelaku usaha**, omzet menurut asal, jenis usaha, omzet/pendapatan/pengeluaran per hari, struktur pengeluaran, 10 usaha dengan omzet tertinggi, metode pembayaran, metode pengumpulan, tenaga kerja dan transaksi.
   - **Pengunjung**: per hari, asal kabupaten/kota, kecamatan (Bengkulu Tengah), jenis kelamin, kelompok umur, pekerjaan, tujuan, kepuasan, rincian belanja, profil kunjungan, pembelian produk UMKM lokal.
   - **Kualitas data**: ringkasan pemantauan (belum mengisi hari ini, tidak mengisi dua hari, belum pernah mengisi, angka janggal, galat) dan daftar isian yang perlu dikonfirmasi.
-  - Setiap tabel punya batang kecil (SPARKLINE) dan grafik di sebelahnya. Grafik membaca sel tabel, jadi ikut berubah saat data diperbarui.
+  - Setiap tabel punya batang kecil (teks, tanpa rumus) dan grafik di sebelahnya. Data grafik disalin ke kolom N sampai Q yang disembunyikan; jangan dihapus.
 - Rekap dan dashboard **diperbarui otomatis** setiap 10 menit bila ada data baru (dan saat hari berganti).
 - Menu **Gebyar** (muncul saat spreadsheet dibuka):
   - Perbarui rekap & dashboard sekarang
