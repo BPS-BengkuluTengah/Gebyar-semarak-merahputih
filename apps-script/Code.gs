@@ -646,7 +646,10 @@ function tulisRekap_(ix) {
 var FONT = 'Inter', FONT_JUDUL = 'Poppins';
 var W_ = { merah: '#c8102e', merahTua: '#8f0b21', tinta: '#1f1a1c', abu: '#6b6266', abuMuda: '#9a9094', garis: '#ece3e5',
   latar: '#f6f2f3', putih: '#ffffff', lembut: '#fbeff1', hijau: '#15803d', hijauMuda: '#dcfce7', merahMuda: '#fee2e2', biru: '#0a5ca8', oranye: '#f58220' };
-var KOL_DASH = 13, LEBAR_KISI = 96, KOL_BANTU = 14, N_BANTU = 4;   // kolom N-Q: salinan data untuk grafik (disembunyikan)
+// Kolom: A tepi, B label (lebar), C sampai L sama lebar. Tabel kiri B-E, grafik atau tabel kanan G-L.
+// Label dan angka tabel kiri bersebelahan (B, C, D...), jadi grafik membaca langsung satu rentang tabel yang terlihat.
+var KOL_DASH = 12, LEBAR_LABEL = 200, LEBAR_KISI = 100, KANAN = 7;
+var KARTU_ = [[2, 2], [4, 3], [7, 3], [10, 3]];   // [kolom awal, lebar] empat kartu per baris
 var RP = '"Rp" #,##0', ANGKA = '#,##0', PERSEN = '0.0%', DES1 = '#,##0.0';
 
 function batang_(v, maks) {
@@ -730,7 +733,7 @@ function tulisDashboard_(ix) {
   // ---- kepala ----
   sh.getRange(1, 1, 3, KOL_DASH).setBackground(W_.merah);
   sh.setRowHeight(1, 14); sh.setRowHeight(2, 40); sh.setRowHeight(3, 24); sh.setRowHeight(4, 14);
-  sh.getRange(2, 2, 2, 12).mergeAcross();
+  sh.getRange(2, 2, 2, KOL_DASH - 1).mergeAcross();
   sh.getRange(2, 2).setValue('Dashboard Monitoring Gebyar Semarak Merah Putih').setFontFamily(FONT_JUDUL).setFontSize(18)
     .setFontWeight('bold').setFontColor(W_.putih);
   sh.getRange(3, 2).setValue('BPS Kabupaten Bengkulu Tengah  ·  Survei dampak ekonomi Bazar UMKM dan Kuliner  ·  Diperbarui ' +
@@ -846,13 +849,13 @@ function tulisDashboard_(ix) {
     { kiri: { judul: 'Struktur pengeluaran usaha', head: ['Komponen', 'Total', 'Persen'], f: [RP, PERSEN], bar: 1,
         rows: komp.sort(function (a, b) { return b[1] - a[1]; }).map(function (k) { return [k[0], k[1], bagi_(k[1], totKomp)]; }) },
       grafik: { jenis: 'pie', seri: 1 } },
-    { kiri: { judul: '10 usaha dengan omzet tertinggi', head: ['Nama usaha', 'Asal', 'Hari isi', 'Total omzet'], span: [2, 1, 1, 1], f: [null, ANGKA, RP], rows: top },
+    { kiri: { judul: '10 usaha dengan omzet tertinggi', head: ['Nama usaha', 'Asal', 'Hari isi', 'Total omzet'], span: [1, 1, 1, 1], f: [null, ANGKA, RP], rows: top },
       kanan: { judul: 'Metode pembayaran', head: ['Metode', 'Isian', 'Persen'], f: [ANGKA, PERSEN], bar: 1, rows: dist(bayar, kv.length) } },
     { kiri: { judul: 'Metode pengumpulan data', head: ['Metode', 'Isian', 'Persen'], f: [ANGKA, PERSEN], bar: 1, rows: dist(kumpul, kv.length) },
       kanan: { judul: 'Tenaga kerja dan transaksi', head: ['Uraian', 'Nilai'], f: [DES1], fBaris: [DES1, DES1, DES1, RP], rows: [
         ['Pekerja digaji per usaha per hari', rata_(tkB)], ['Pekerja tidak digaji per usaha per hari', rata_(tkT)],
         ['Transaksi per usaha per hari (rata-rata)', rata_(kv.map(function (x) { return x.trx; }))],
-        ['Omzet per transaksi', bagi_(totOmzet, jumlah_(kv.map(function (x) { return x.trx; })))]], spanLabel: 4 } },
+        ['Omzet per transaksi', bagi_(totOmzet, jumlah_(kv.map(function (x) { return x.trx; })))]], lebar: 1 } },
 
     { grup: 'Pengunjung', ket: 'Dari form pengunjung' },
     { kiri: { judul: 'Pengunjung per hari', head: ['Tanggal', 'Pengunjung', 'Total belanja'], f: [ANGKA, RP],
@@ -876,17 +879,17 @@ function tulisDashboard_(ix) {
     { kiri: { judul: 'Rincian belanja pengunjung', head: ['Jenis belanja', 'Total', 'Persen'], f: [RP, PERSEN], bar: 1,
         rows: kompP.sort(function (a, b) { return b[1] - a[1]; }).map(function (k) { return [k[0], k[1], bagi_(k[1], totKompP)]; }) },
       grafik: { jenis: 'pie', seri: 1 } },
-    { kiri: { judul: 'Profil kunjungan', head: ['Uraian', 'Nilai'], spanLabel: 4, f: [DES1], rows: pv.length ? [
+    { kiri: { judul: 'Profil kunjungan', head: ['Uraian', 'Nilai'], lebar: 1, f: [DES1], rows: pv.length ? [
         ['Rata-rata ukuran rombongan (orang)', rata_(pv.map(function (x) { return x.romb; }))],
         ['Lama kunjungan, nilai tengah (menit)', median_(pv.map(function (x) { return x.menit; }))],
         ['Rata-rata kunjungan ke bazar (kali)', rata_(pv.map(function (x) { return x.frek; }))],
         ['Baru pertama kali datang (persen)', bagi_(pv.filter(function (x) { return x.frek === 1; }).length, pv.length) * 100]] : [] },
-      kanan: { judul: 'Pembelian produk UMKM lokal', head: ['Uraian', 'Nilai'], spanLabel: 4, f: [RP], rows: pv.length ? [
+      kanan: { judul: 'Pembelian produk UMKM lokal', head: ['Uraian', 'Nilai'], lebar: 1, f: [RP], rows: pv.length ? [
         ['Pengunjung yang membeli (orang)', beliYa], ['Total pembelian produk lokal', jumlah_(lokal)],
         ['Pembelian per pembeli, nilai tengah', median_(lokal)], ['Pembelian per pembeli, rata-rata', rata_(lokal)]] : [], fBaris: [ANGKA, RP, RP, RP] } },
 
     { grup: 'Kualitas data', ket: 'Untuk petugas: isian yang sebaiknya dikonfirmasi ke pelaku usaha' },
-    { kiri: { judul: 'Ringkasan pemantauan', head: ['Uraian', 'Jumlah'], spanLabel: 4, f: [ANGKA], rows: [
+    { kiri: { judul: 'Ringkasan pemantauan', head: ['Uraian', 'Jumlah'], lebar: 1, f: [ANGKA], rows: [
         ['Usaha belum mengisi hari ini', nU - isiH], ['Usaha tidak mengisi kemarin dan hari ini', absen2],
         ['Usaha terdaftar yang belum pernah isi data harian', belumPernah], ['Isian harian dengan angka janggal', cek.length],
         ['Isian harian tanpa data usaha', kv.filter(function (x) { return !x.u; }).length],
@@ -898,12 +901,9 @@ function tulisDashboard_(ix) {
   B.forEach(function (b) {
     if (b.grup) { r = judulGrup_(sh, r, b.grup, b.ket); return; }
     var hKiri = b.kiri ? tabel_(sh, r, 2, b.kiri) : 0, hKanan = 0;
-    if (b.kanan) hKanan = tabel_(sh, r, 8, b.kanan);
+    if (b.kanan) hKanan = tabel_(sh, r, KANAN, b.kanan);
     else if (b.grafik && b.kiri.rows.length) {
       var tinggiBaris = 15;
-      // salinan data grafik di kolom bantu: label + nilai bersebelahan (grafik tidak bisa membaca sel gabungan dengan rapi)
-      sh.getRange(r + 1, KOL_BANTU, b.kiri.rows.length + 1, 1 + b.grafik.seri).setValues([b.kiri.head.slice(0, 1 + b.grafik.seri)].concat(b.kiri.rows)
-        .map(function (row) { return row.slice(0, 1 + b.grafik.seri).map(function (v) { return typeof v === 'string' ? cell_(v) : v; }); }));
       grafik.push({ jenis: b.grafik.jenis, judul: b.kiri.judul, baris: r + 1, n: b.kiri.rows.length + 1, seri: b.grafik.seri, warna: b.grafik.warna, jangkar: r, tinggi: tinggiBaris * 21 + (hKiri > tinggiBaris ? 0 : 0) });
       hKanan = tinggiBaris;
     }
@@ -912,11 +912,11 @@ function tulisDashboard_(ix) {
   cukupBaris_(sh, r + 2);
   sh.getRange(r, 2).setValue('Nilai tengah (median): angka di urutan tengah, tidak terpengaruh satu-dua isian yang sangat besar. Angka usaha berasal dari isian pelaku usaha yang sudah masuk; usaha yang belum mengisi tidak ikut terhitung.')
     .setFontSize(9).setFontColor(W_.abu);
-  sh.getRange(r, 2, 1, 12).mergeAcross();
+  sh.getRange(r, 2, 1, KOL_DASH - 1).mergeAcross();
   sh.getRange(r, 2).setWrap(true); sh.setRowHeight(r, 34);
 
   // grafik dibuat ulang hanya bila tata letaknya berubah (nilai di sel yang sama diperbarui otomatis oleh Sheets)
-  var sig = 'v7' + JSON.stringify(grafik.map(function (g) { return [g.jenis, g.baris, g.n, g.seri]; }));
+  var sig = 'v8' + JSON.stringify(grafik.map(function (g) { return [g.jenis, g.baris, g.n, g.seri]; }));
   var props = PropertiesService.getScriptProperties(), ada = sh.getCharts();
   if (props.getProperty('dash_sig') !== sig || ada.length !== grafik.length) {
     ada.forEach(function (c) { sh.removeChart(c); });
@@ -927,61 +927,62 @@ function tulisDashboard_(ix) {
 }
 
 function siapkanDash_(sh) {
-  var kol = KOL_BANTU + N_BANTU - 1;
-  if (sh.getMaxColumns() < kol) sh.insertColumnsAfter(sh.getMaxColumns(), kol - sh.getMaxColumns());
-  else if (sh.getMaxColumns() > kol) sh.deleteColumns(kol + 1, sh.getMaxColumns() - kol);
-  sh.hideColumns(KOL_BANTU, N_BANTU);
+  if (sh.getMaxColumns() < KOL_DASH) sh.insertColumnsAfter(sh.getMaxColumns(), KOL_DASH - sh.getMaxColumns());
+  else if (sh.getMaxColumns() > KOL_DASH) sh.deleteColumns(KOL_DASH + 1, sh.getMaxColumns() - KOL_DASH);   // termasuk kolom bantu versi sebelumnya
   cukupBaris_(sh, 420);
   var semua = sh.getRange(1, 1, sh.getMaxRows(), KOL_DASH);
   semua.breakApart();
   semua.setFontFamily(FONT).setFontSize(10).setFontColor(W_.tinta).setBackground(W_.latar).setVerticalAlignment('middle').setWrap(false);
   try { sh.setHiddenGridlines(true); } catch (x) {}
   sh.setColumnWidth(1, 18);
-  for (var c = 2; c <= KOL_DASH; c++) sh.setColumnWidth(c, LEBAR_KISI);
+  sh.setColumnWidth(2, LEBAR_LABEL);
+  for (var c = 3; c <= KOL_DASH; c++) sh.setColumnWidth(c, LEBAR_KISI);
   sh.setRowHeights(1, sh.getMaxRows(), 21);
   sh.setFrozenRows(0);
 }
 function judulGrup_(sh, r, judul, ket) {
   cukupBaris_(sh, r + 3);
   sh.setRowHeight(r, 34);
-  sh.getRange(r, 2, 1, 12).mergeAcross();
+  sh.getRange(r, 2, 1, KOL_DASH - 1).mergeAcross();
   var t = SpreadsheetApp.newRichTextValue().setText(judul + (ket ? '   ' + ket : ''))
     .setTextStyle(0, judul.length, SpreadsheetApp.newTextStyle().setFontFamily(FONT_JUDUL).setFontSize(15).setBold(true).setForegroundColor(W_.merahTua).build());
   if (ket) t.setTextStyle(judul.length, judul.length + 3 + ket.length, SpreadsheetApp.newTextStyle().setFontSize(10).setForegroundColor(W_.abu).build());
   sh.getRange(r, 2).setRichTextValue(t.build()).setVerticalAlignment('bottom');
-  sh.getRange(r, 2, 1, 12).setBorder(null, null, true, null, null, null, W_.merah, SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
+  sh.getRange(r, 2, 1, KOL_DASH - 1).setBorder(null, null, true, null, null, null, W_.merah, SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
   sh.setRowHeight(r + 1, 10);
   return r + 2;
 }
 /** Satu baris berisi empat kartu angka (tiap kartu 3 kolom x 3 baris). */
 function kartuBaris_(sh, r, kartu) {
   cukupBaris_(sh, r + 4);
-  var nilai = [[], [], []], fmt = [], warna = [];
-  kartu.forEach(function (k) {
-    nilai[0].push(k.l, '', ''); nilai[1].push(k.v, '', ''); nilai[2].push(k.k || '', '', '');
-    fmt.push(k.f, ANGKA, ANGKA); warna.push(k.kw || W_.abu, W_.abu, W_.abu);
+  var lebar = KOL_DASH - 1, nilai = [[], [], []], fmt = [], warna = [];
+  kartu.forEach(function (k, i) {
+    var w = KARTU_[i][1];
+    for (var j = 0; j < w; j++) {
+      nilai[0].push(j ? '' : k.l); nilai[1].push(j ? '' : k.v); nilai[2].push(j ? '' : (k.k || ''));
+      fmt.push(j ? ANGKA : k.f); warna.push(j ? W_.abu : (k.kw || W_.abu));
+    }
   });
-  var rg = sh.getRange(r, 2, 3, 12);
-  rg.setValues(nilai).setBackground(W_.putih);
-  sh.getRange(r + 1, 2, 1, 12).setNumberFormats([fmt]).setFontFamily(FONT_JUDUL).setFontSize(19).setFontWeight('bold');
-  sh.getRange(r, 2, 1, 12).setFontSize(8).setFontWeight('bold').setFontColor(W_.abuMuda).setVerticalAlignment('bottom');
-  sh.getRange(r + 2, 2, 1, 12).setFontSize(9).setFontColors([warna]).setVerticalAlignment('top');
+  sh.getRange(r, 2, 3, lebar).setValues(nilai).setBackground(W_.putih).setHorizontalAlignment('left');
+  sh.getRange(r + 1, 2, 1, lebar).setNumberFormats([fmt]).setFontFamily(FONT_JUDUL).setFontSize(19).setFontWeight('bold');
+  sh.getRange(r, 2, 1, lebar).setFontSize(8).setFontWeight('bold').setFontColor(W_.abuMuda).setVerticalAlignment('bottom');
+  sh.getRange(r + 2, 2, 1, lebar).setFontSize(9).setFontColors([warna]).setVerticalAlignment('top');
   sh.setRowHeight(r, 26); sh.setRowHeight(r + 1, 36); sh.setRowHeight(r + 2, 24); sh.setRowHeight(r + 3, 12);
   kartu.forEach(function (k, i) {
-    var c = 2 + i * 3, kr = sh.getRange(r, c, 3, 3);
+    var c = KARTU_[i][0], kr = sh.getRange(r, c, 3, KARTU_[i][1]);
     kr.mergeAcross();
     kr.setBorder(true, true, true, true, null, null, W_.garis, SpreadsheetApp.BorderStyle.SOLID);
     sh.getRange(r, c, 3, 1).setBorder(null, true, null, null, null, null, k.a || W_.merah, SpreadsheetApp.BorderStyle.SOLID_THICK);
   });
-  sh.getRange(r, 2, 3, 12).setHorizontalAlignment('left');
   return r + 4;
 }
 /**
- * Tabel di kartu putih. c = kolom awal (2 kiri, 8 kanan). b.head = [label, nilai...], b.span = lebar kolom tiap isian (bawaan label 2,
+ * Tabel di kartu putih. c = kolom awal (2 kiri, 7 kanan). b.head = [label, nilai...], b.span = lebar kolom tiap isian (bawaan label 1 di kiri, 2 di kanan,
  * nilai 1), b.bar = 1 menambah kolom batang teks dari nilai pertama. Mengembalikan jumlah baris yang dipakai.
  */
 function tabel_(sh, r, c, b) {
-  var span = b.span || [b.spanLabel || 2].concat(b.head.slice(1).map(function () { return 1; }));
+  var kiri = c === 2, lbl = b.lebar ? (kiri ? 3 : 4) : (kiri ? 1 : 2);   // kolom B sudah lebar; di kanan label memakai 2 kolom
+  var span = b.span || [lbl].concat(b.head.slice(1).map(function () { return 1; }));
   var lebar = jumlah_(span) + (b.bar ? 1 : 0), n = b.rows.length;
   cukupBaris_(sh, r + n + 4);
   var kotak = sh.getRange(r, c, n + 2 + (n ? 0 : 1), lebar);
@@ -1036,19 +1037,14 @@ function tabel_(sh, r, c, b) {
 function buatGrafik_(sh, g) {
   var T = Charts.ChartType;
   var b = sh.newChart().setChartType(g.jenis === 'pie' ? T.PIE : (g.jenis === 'bar' ? T.BAR : T.COLUMN))
-    .addRange(sh.getRange(g.baris, KOL_BANTU, g.n, 1 + g.seri)).setNumHeaders(1)
-    .setHiddenDimensionStrategy(Charts.ChartHiddenDimensionStrategy.SHOW_BOTH)
-    .setPosition(g.jangkar, 8, 4, 2)
-    .setOption('title', g.judul).setOption('width', 6 * LEBAR_KISI - 8).setOption('height', g.tinggi || 310)
+    .addRange(sh.getRange(g.baris, 2, g.n, 1 + g.seri)).setNumHeaders(1)   // label di B, angka mulai C: satu rentang bersambung
+    .setPosition(g.jangkar, KANAN, 6, 2)
+    .setOption('title', g.judul).setOption('width', 6 * LEBAR_KISI - 12).setOption('height', g.tinggi || 310)
     .setOption('fontName', FONT).setOption('backgroundColor', W_.putih)
     .setOption('titleTextStyle', { color: W_.tinta, fontSize: 12, bold: true })
     .setOption('colors', g.warna || [W_.merah, W_.biru, W_.oranye, W_.hijau, '#8b5cf6', W_.abu, '#fbbf24', '#0d9488'])
-    .setOption('legend', { position: g.jenis === 'pie' ? 'right' : (g.seri > 1 ? 'top' : 'none'), textStyle: { color: W_.abu, fontSize: 10 } })
-    .setOption('chartArea', g.jenis === 'pie' ? { left: 16, top: 40, width: '92%', height: '78%' } : { left: g.jenis === 'bar' ? 150 : 70, top: 44, width: g.jenis === 'bar' ? '58%' : '82%', height: '70%' })
-    .setOption('hAxis', { textStyle: { color: W_.abu, fontSize: 10 }, gridlines: { color: '#f1e9eb' }, baselineColor: W_.garis })
-    .setOption('vAxis', { textStyle: { color: W_.abu, fontSize: 10 }, gridlines: { color: '#f1e9eb' }, baselineColor: W_.garis });
-  if (g.jenis === 'pie') b.setOption('pieHole', 0.55).setOption('pieSliceBorderColor', W_.putih).setOption('pieSliceTextStyle', { color: W_.putih, fontSize: 10 });
-  else b.setOption('bar', { groupWidth: '62%' });
+    .setOption('legend', { position: g.jenis === 'pie' ? 'right' : (g.seri > 1 ? 'top' : 'none') });
+  if (g.jenis === 'pie') b.setOption('pieHole', 0.5);
   return b.build();
 }
 function tambah_(o, k) { if (k) o[k] = (o[k] || 0) + 1; }
