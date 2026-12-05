@@ -726,7 +726,7 @@ function hitungPengunjung_(D, P, pc, ambil) {
 
 /** Sheet Dashboard. */
 function tulisDashboard_(ix) {
-  var sh = lembar_(DASH), D = hitungDashboard_(ix), hari = D.hari, kv = D.kv, pv = D.pv, U = D.usaha;
+  var sh = lembarDash_(), D = hitungDashboard_(ix), hari = D.hari, kv = D.kv, pv = D.pv, U = D.usaha;
   siapkanDash_(sh);
   var grafik = [], r = 1;
 
@@ -926,7 +926,29 @@ function tulisDashboard_(ix) {
   try { sh.setTabColor(W_.merah); } catch (x) {}
 }
 
+/**
+ * Sheet Dashboard siap ditulis. Bila ada grafik yang rusak (mis. rentangnya terhapus) Sheets menolak getCharts:
+ * sheet Dashboard dibuat ulang. Isinya hanya hitungan dari sheet data, jadi aman.
+ */
+function lembarDash_() {
+  var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(DASH);
+  if (sh) {
+    try { sh.getCharts(); }
+    catch (x) {
+      var idx = sh.getIndex();
+      ss.deleteSheet(sh);
+      ss.insertSheet(DASH, Math.max(idx - 1, 0));
+      PropertiesService.getScriptProperties().setProperty('dash_sig', '');
+    }
+  }
+  return lembar_(DASH);
+}
 function siapkanDash_(sh) {
+  // grafik dibuang dulu sebelum kolom dihapus, supaya tidak ada grafik yang rentangnya hilang
+  if (sh.getMaxColumns() > KOL_DASH) {
+    sh.getCharts().forEach(function (c) { sh.removeChart(c); });
+    PropertiesService.getScriptProperties().setProperty('dash_sig', '');
+  }
   if (sh.getMaxColumns() < KOL_DASH) sh.insertColumnsAfter(sh.getMaxColumns(), KOL_DASH - sh.getMaxColumns());
   else if (sh.getMaxColumns() > KOL_DASH) sh.deleteColumns(KOL_DASH + 1, sh.getMaxColumns() - KOL_DASH);   // termasuk kolom bantu versi sebelumnya
   cukupBaris_(sh, 420);
