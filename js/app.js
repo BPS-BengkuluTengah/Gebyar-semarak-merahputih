@@ -1,13 +1,45 @@
 (function () {
 "use strict";
-// js/core.js dimuat lebih dulu oleh index.html. Bila HTML lama di cache belum memuatnya, muat sendiri lalu mulai.
-if (window.GSMP) boot();
-else { const s = document.createElement("script"); s.src = "js/core.js"; s.onload = boot; document.head.appendChild(s); }
+// js/core.js dimuat lebih dulu oleh index.html. Bila belum termuat (HTML lama di cache) atau yang termuat masih
+// versi lama (pembaruan aplikasi di HP terputus sinyal, cache bercampur), ambil versi terbaru dulu, baru mulai.
+if (window.GSMP && window.GSMP.kodeUsaha) boot();
+else muatInti();
+
+async function muatInti() {
+  setTimeout(() => { if (window.GSMP) boot(); }, 6000);   // sinyal sangat lemah: jangan biarkan layar kosong, pakai fungsi cadangan
+  if (window.GSMP && navigator.onLine) {
+    // buang core.js lama dari cache service worker agar diambil ulang dari jaringan
+    try { for (const k of await caches.keys()) await (await caches.open(k)).delete(new URL("js/core.js", location.href).href); } catch (e) { /* cache tidak tersedia */ }
+  }
+  const s = document.createElement("script");
+  s.src = "js/core.js?v=3";                              // ?v= melewati cache HTTP browser
+  s.onload = s.onerror = boot;
+  document.head.appendChild(s);
+}
+// Salinan fungsi kode usaha dari js/core.js. Hanya dipakai bila core.js versi lama masih termuat (HP offline saat pembaruan).
+function cadanganInti() {
+  const normHp = s => { let d = String(s == null ? "" : s).replace(/\D/g, ""); if (d.indexOf("62") === 0) d = "0" + d.slice(2); else if (d.charAt(0) === "8") d = "0" + d; return d; };
+  const normNama = s => String(s == null ? "" : s).toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/^\s+|\s+$/g, "");
+  const kodeUsaha = (hp, nama) => {
+    const s = normHp(hp) + "|" + normNama(nama); let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h += (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24); h = h >>> 0; }
+    let c = h.toString(36).toUpperCase(); while (c.length < 7) c = "0" + c;
+    return "U-" + c;
+  };
+  return { normHp, normNama, kodeUsaha, hpValid: s => /^0\d{8,13}$/.test(normHp(s)) };
+}
 
 function boot() {
+if (boot.done) return;
+boot.done = true;
 const C = window.APP_CONFIG || {};
 const G = window.GSMP;
-const VER = "2.0";
+if (!G) {
+  document.getElementById("view").innerHTML = '<p class="note" style="padding:16px">Aplikasi belum termuat lengkap. Sambungkan ke internet, lalu buka ulang aplikasi.</p>';
+  return;
+}
+if (!G.kodeUsaha) Object.assign(G, cadanganInti());
+const VER = "3.0";
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.prototype.slice.call(r.querySelectorAll(s));
 const view = $("#view");
@@ -83,6 +115,13 @@ const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</
 const KAT_PANGAN = "Makanan dan minuman, rokok dan tembakau";
 const KAT_LAIN = "Bukan makanan dan minuman, rokok dan tembakau (barang/jasa)";
 const PEKERJAAN = ["Petani / nelayan", "Pelaku usaha / wiraswasta", "PNS / TNI / Polri", "Karyawan swasta", "Guru / dosen", "Pelajar / mahasiswa", "Ibu rumah tangga", "Buruh", "Pensiunan", "Belum / tidak bekerja", "Lainnya"];
+// Wilayah dipilih dari daftar (bukan diketik) agar rekap dan grafik tidak terpecah oleh salah ketik.
+// Nama harus sama dengan daftar di apps-script/Code.gs (KAB, KEC, LUAR).
+const LUAR = "Luar Provinsi Bengkulu";
+const KAB = ["Bengkulu Tengah", "Kota Bengkulu", "Bengkulu Selatan", "Bengkulu Utara", "Kaur", "Kepahiang", "Lebong", "Mukomuko", "Rejang Lebong", "Seluma", LUAR];
+const KEC_BT = ["Bang Haji", "Karang Tinggi", "Merigi Kelindang", "Merigi Sakti", "Pagar Jati", "Pematang Tiga", "Pondok Kelapa", "Pondok Kubang", "Semidang Lagan", "Taba Penanjung", "Talang Empat"];
+const KEC_KOTA = ["Gading Cempaka", "Kampung Melayu", "Muara Bangkahulu", "Ratu Agung", "Ratu Samban", "Selebar", "Singaran Pati", "Sungai Serut", "Teluk Segara"];
+const H_LAIN = "Contoh: Kota Jambi, Kabupaten Musi Rawas.";
 const S_IDENT = [
   { g: "Data usaha" },
   { k: "tanggal", l: "Tanggal", t: "readonly", auto: longDate },
@@ -94,10 +133,11 @@ const S_IDENT = [
   { k: "jenis_barang_jasa", l: "Barang atau jasa?", t: "radio", o: ["Barang", "Jasa"], req: 1, showIf: { k: "jenis_usaha", v: KAT_LAIN } },
   { k: "kegiatan_usaha", l: "Kegiatan usaha", t: "textarea", req: 1, h: "Jelaskan kegiatan usaha yang dilakukan." },
   { g: "Asal pemilik usaha" },
-  { k: "asal_desa", l: "Desa/Kelurahan", t: "text", req: 1, half: 1 },
-  { k: "asal_kabupaten", l: "Kabupaten/Kota", t: "text", req: 1, half: 1 },
+  { k: "asal_kabupaten", l: "Kabupaten/Kota", t: "select", o: KAB, req: 1 },
+  { k: "asal_kabupaten_lain", l: "Nama kabupaten/kota", t: "text", req: 1, h: H_LAIN, showIf: { k: "asal_kabupaten", v: LUAR } },
+  { k: "asal_desa", l: "Desa/Kelurahan", t: "text", req: 1 },
   { g: "Kontak & domisili" },
-  { k: "no_hp", l: "No. HP", t: "tel", req: 1, h: "Untuk verifikasi dan konfirmasi data." },
+  { k: "no_hp", l: "No. HP", t: "tel", req: 1, h: "Pakai nomor yang sama setiap kali mengisi. Boleh nomor anak atau keluarga." },
   { k: "asal_domisili", l: "Asal domisili", t: "text", req: 1, h: "Wilayah tempat tinggal saat ini." },
   { k: "lama_usaha", l: "Lama usaha (tahun)", t: "dec", min: 0, max: 100, req: 1, h: "Contoh: 2 atau 0,5 untuk enam bulan." }
 ];
@@ -108,10 +148,10 @@ const S_KAR = [
   { g: "Tenaga kerja" },
   { k: "tk_dibayar", l: "Pekerja dibayar (orang)", t: "int", min: 0, max: 500, req: 1, half: 1 },
   { k: "tk_tidak_dibayar", l: "Pekerja tidak dibayar (orang)", t: "int", min: 0, max: 500, req: 1, half: 1 },
-  { g: "Pendapatan & omzet" },
-  { k: "pendapatan_harian", l: "Pendapatan per hari (Rp)", t: "money", req: 1 },
-  { k: "omzet_harian", l: "Omzet harian bazar UMKM (Rp/hari)", t: "money", req: 1 },
-  { k: "jumlah_transaksi", l: "Jumlah transaksi per hari", t: "int", min: 0, max: 100000, req: 1 },
+  { g: "Omzet & pendapatan" },
+  { k: "omzet_harian", l: "Omzet harian bazar UMKM (Rp/hari)", t: "money", req: 1, h: "Semua uang hasil penjualan hari ini, sebelum dikurangi biaya." },
+  { k: "pendapatan_harian", l: "Pendapatan per hari (Rp)", t: "money", req: 1, h: "Pendapatan bersih (keuntungan): omzet dikurangi modal dan biaya hari ini. Biasanya lebih kecil dari omzet." },
+  { k: "jumlah_transaksi", l: "Jumlah transaksi per hari", t: "int", min: 0, max: 100000, req: 1, h: "Berapa kali pembeli membayar hari ini." },
   { g: "Pengeluaran per hari (Rp)" },
   { sg: "a. Biaya tenaga kerja" },
   { k: "biaya_tenaga_kerja", l: "Upah pekerja yang dibayar", t: "money", req: 1 },
@@ -127,18 +167,23 @@ const S_KAR = [
   { k: "pengeluaran_harian", l: "Total pengeluaran harian (a + b + c)", t: "readonly", calc: ["biaya_tenaga_kerja", "biaya_produksi", "op_total"] },
   { g: "Lainnya" },
   { k: "metode_pembayaran", l: "Metode pembayaran", t: "checks", o: ["Tunai (cash)", "Transfer / QRIS / bank"], req: 1, h: "Boleh pilih lebih dari satu." },
-  { k: "metode_pengumpulan", l: "Metode pengumpulan data", t: "select", o: ["Wawancara langsung", "Pengisian mandiri"], def: "Wawancara langsung", req: 1 }
+  { k: "metode_pengumpulan", l: "Metode pengumpulan data", t: "radio", o: ["Pengisian mandiri", "Wawancara langsung"], req: 1, stack: 1,
+    h: "Pengisian mandiri: diisi sendiri oleh pelaku usaha atau keluarganya. Wawancara langsung: diisi petugas BPS sambil bertanya." }
 ];
 const S_PENG = [
   { g: "Data pengunjung" },
   { k: "tanggal", l: "Tanggal", t: "readonly", auto: longDate },
-  { k: "nama", l: "Nama lengkap", t: "text", req: 1 },
+  { k: "nama", l: "Nama", t: "text", h: "Boleh dikosongkan." },
   { k: "jenis_kelamin", l: "Jenis kelamin", t: "radio", o: ["Laki-laki", "Perempuan"], req: 1 },
   { k: "umur", l: "Umur (tahun)", t: "int", min: 1, max: 120, req: 1 },
   { g: "Domisili" },
-  { k: "dom_desa", l: "Desa", t: "text", req: 1, half: 1 },
-  { k: "dom_kecamatan", l: "Kecamatan", t: "text", req: 1, half: 1 },
-  { k: "dom_kabupaten", l: "Kabupaten / kota", t: "text", req: 1 },
+  { k: "dom_kabupaten", l: "Kabupaten/Kota", t: "select", o: KAB, req: 1 },
+  { k: "dom_kabupaten_lain", l: "Nama kabupaten/kota", t: "text", req: 1, h: H_LAIN, showIf: { k: "dom_kabupaten", v: LUAR } },
+  // tiga isian kecamatan, hanya satu yang tampil; digabung menjadi dom_kecamatan saat disimpan
+  { k: "kec_bt", l: "Kecamatan", t: "select", o: KEC_BT, req: 1, showIf: { k: "dom_kabupaten", v: "Bengkulu Tengah" } },
+  { k: "kec_kota", l: "Kecamatan", t: "select", o: KEC_KOTA, req: 1, showIf: { k: "dom_kabupaten", v: "Kota Bengkulu" } },
+  { k: "kec_lain", l: "Kecamatan", t: "text", req: 1, showIf: { k: "dom_kabupaten", nin: ["", "Bengkulu Tengah", "Kota Bengkulu"] } },
+  { k: "dom_desa", l: "Desa/Kelurahan", t: "text", req: 1 },
   { k: "pekerjaan", l: "Pekerjaan", t: "select", o: PEKERJAAN, req: 1 },
   { g: "Kunjungan" },
   { k: "ukuran_rombongan", l: "Ukuran rombongan (orang)", t: "int", min: 1, max: 500, req: 1, half: 1 },
@@ -158,6 +203,33 @@ const S_PENG = [
   { k: "kepuasan", l: "Kepuasan", t: "radio", o: ["Sangat puas", "Puas", "Kurang puas", "Tidak puas"], req: 1 },
   { k: "tujuan", l: "Tujuan berkunjung", t: "checks", o: ["Menonton acara / hiburan", "Belanja / bazar UMKM / pasar murah", "Jalan-jalan", "Lainnya"], req: 1, stack: 1, h: "Boleh pilih lebih dari satu." }
 ];
+
+/* ---------- Terbilang: angka rupiah dalam kata, supaya kelebihan/kekurangan nol langsung terlihat ---------- */
+const SATUAN = ["", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas"];
+function terbilang(n) {
+  n = Math.floor(Number(n) || 0);
+  const lanjut = (sisa) => sisa ? " " + terbilang(sisa) : "";
+  if (n < 12) return SATUAN[n];
+  if (n < 20) return terbilang(n - 10) + " belas";
+  if (n < 100) return terbilang(Math.floor(n / 10)) + " puluh" + lanjut(n % 10);
+  if (n < 200) return "seratus" + lanjut(n - 100);
+  if (n < 1000) return terbilang(Math.floor(n / 100)) + " ratus" + lanjut(n % 100);
+  if (n < 2000) return "seribu" + lanjut(n - 1000);
+  if (n < 1e6) return terbilang(Math.floor(n / 1000)) + " ribu" + lanjut(n % 1000);
+  if (n < 1e9) return terbilang(Math.floor(n / 1e6)) + " juta" + lanjut(n % 1e6);
+  if (n < 1e12) return terbilang(Math.floor(n / 1e9)) + " miliar" + lanjut(n % 1e9);
+  return terbilang(Math.floor(n / 1e12)) + " triliun" + lanjut(n % 1e12);
+}
+const kataRp = n => n > 0 ? (s => s.charAt(0).toUpperCase() + s.slice(1))(terbilang(n)) + " rupiah" : "";
+function setTbl(el, n) {
+  const s = el && el.parentNode ? el.parentNode.querySelector(".tbl") : null;
+  if (!s) return;
+  const t = kataRp(n);
+  if (s.textContent !== t) s.textContent = t;
+  s.classList.toggle("big", n >= 10000000);
+}
+// syarat tampil: { k, v } sama dengan, { k, nin: [...] } bukan salah satu dari
+const lolos = (si, v) => si.nin ? si.nin.indexOf(v) < 0 : v === si.v;
 
 /* ---------- Form: render, baca, validasi ---------- */
 function renderFields(schema) {
@@ -179,7 +251,7 @@ function renderFields(schema) {
 function fieldHtml(f) {
   const lab = esc(f.l) + (f.req ? ' <b class="rq" aria-hidden="true">*</b>' : "");
   const hint = f.h ? `<span class="h">${esc(f.h)}</span>` : "";
-  const cond = f.showIf ? ` data-if-k="${esc(f.showIf.k)}" data-if-v="${esc(f.showIf.v)}" hidden` : "";
+  const cond = f.showIf ? ` data-if="${esc(JSON.stringify(f.showIf))}" hidden` : "";
   const req = f.req ? ' aria-required="true"' : "";
   const dreq = f.req && f.t !== "readonly" ? ' data-req="1"' : "";
   const em = '<span class="em" role="alert"></span>';
@@ -190,10 +262,10 @@ function fieldHtml(f) {
   const nm = `name="${f.k}"`;
   let ctl;
   switch (f.t) {
-    case "readonly": ctl = `<input ${nm} readonly tabindex="-1" value="${esc(f.auto ? f.auto() : "")}">`; break;
+    case "readonly": ctl = `<input ${nm} readonly tabindex="-1" value="${esc(f.auto ? f.auto() : "")}">` + (f.calc ? '<span class="tbl"></span>' : ""); break;
     case "textarea": ctl = `<textarea ${nm} rows="3" maxlength="500"${req}></textarea>`; break;
     case "select": ctl = `<select ${nm}${req}><option value="">— pilih —</option>${f.o.map(o => `<option${o === f.def ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`; break;
-    case "money": ctl = `<input ${nm} type="text" inputmode="numeric" autocomplete="off" placeholder="0" maxlength="18" data-kind="money"${req}>`; break;
+    case "money": ctl = `<input ${nm} type="text" inputmode="numeric" autocomplete="off" placeholder="0" maxlength="18" data-kind="money"${req}><span class="tbl"></span>`; break;
     case "int": ctl = `<input ${nm} type="text" inputmode="numeric" autocomplete="off" maxlength="9" data-kind="int"${req}>`; break;
     case "dec": ctl = `<input ${nm} type="text" inputmode="decimal" autocomplete="off" maxlength="7" data-kind="dec"${req}>`; break;
     case "tel": ctl = `<input ${nm} type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="08xxxxxxxxxx"${req}>`; break;
@@ -222,7 +294,7 @@ function check(f, raw) {
       return null;
     }
     case "money": return f.minv != null && rp(raw) < f.minv ? "harus lebih dari 0" : null;
-    case "tel": return /^\+?\d{9,15}$/.test(raw.replace(/[\s\-().]/g, "")) ? null : "nomor HP tidak valid";
+    case "tel": return G.hpValid(raw) && /^[\d\s\-+().]+$/.test(raw) ? null : "nomor HP tidak valid";
     case "text": case "textarea": return raw.length < 2 ? "terlalu pendek" : null;
     default: return null;
   }
@@ -233,7 +305,7 @@ function convert(f, raw) {
     case "int": return raw === "" ? "" : Number(raw);
     case "dec": return raw === "" ? "" : parseDec(raw);
     case "readonly": return f.calc ? rp(raw) : raw;
-    case "tel": return raw.replace(/[\s\-().]/g, "");
+    case "tel": return G.normHp(raw);
     default: return raw;
   }
 }
@@ -243,7 +315,7 @@ function collect(form, schema) {
   const data = {}, errs = [];
   for (const f of schema) {
     if (!f.k) continue;
-    if (f.showIf && raws[f.showIf.k] !== f.showIf.v) { data[f.k] = f.t === "money" ? 0 : ""; continue; }
+    if (f.showIf && !lolos(f.showIf, raws[f.showIf.k])) { data[f.k] = f.t === "money" ? 0 : ""; continue; }
     const msg = check(f, raws[f.k]);
     if (msg) errs.push({ k: f.k, l: f.l, msg });
     data[f.k] = convert(f, raws[f.k]);
@@ -278,8 +350,13 @@ function refresh(form, schema) {
     let t = 0;
     f.calc.forEach(k => { t += rp(rawByKey(form, k)); });
     setCalc(el, t);
+    setTbl(el, t);
   }
-  $$("[data-if-k]", form).forEach(el => { el.hidden = rawByKey(form, el.getAttribute("data-if-k")) !== el.getAttribute("data-if-v"); });
+  $$("[data-kind=money]", form).forEach(el => setTbl(el, rp(el.value)));
+  $$("[data-if]", form).forEach(el => {
+    let si = null; try { si = JSON.parse(el.getAttribute("data-if")); } catch (e) { /* abaikan */ }
+    if (si) el.hidden = !lolos(si, rawByKey(form, si.k));
+  });
   $$(".opts label", form).forEach(l => { const i = l.querySelector("input"); l.classList.toggle("on", !!(i && i.checked)); });
   // progres kolom wajib, per kartu dan keseluruhan
   let need = 0, have = 0;
@@ -431,16 +508,19 @@ async function startLoc() {
 /* ---------- Antrean & sinkronisasi ---------- */
 const getQ = () => ls.get("gsmp_queue", []);
 function setQ(q) { const ok = ls.set("gsmp_queue", q); updStatus(); return ok; }
+// semua data yang menunggu sedang ditahan karena server belum siap menerima (bukan masalah sinyal)
+const semuaDitahan = () => { const q = getQ().filter(r => !r.err); return q.length > 0 && q.every(r => r.tahan); };
 const stripIdb = r => { const c = Object.assign({}, r); delete c.idb; return c; };
 function markQ(id, patch) {
   let upd = null;
   setQ(getQ().map(r => { if (r.id !== id) return r; upd = Object.assign({}, r, patch); return upd; }));
   if (upd && upd.idb) G.put(stripIdb(upd)).catch(() => { });
 }
-function enqueue(type, email, data) {
+// a = usaha pengirim ({ kode, email }) untuk data pelaku usaha; null untuk pengunjung
+function enqueue(type, a, data) {
   const date = today();
   data.tanggal = date;
-  const rec = { id: uuid(), type, date, ts: nowLocal(), email: email || "", device: deviceId, ver: VER,
+  const rec = { id: uuid(), type, date, ts: nowLocal(), email: (a && a.email) || "", kode: (a && a.kode) || "", device: deviceId, ver: VER,
     lat: loc ? loc.lat : "", lng: loc ? loc.lng : "", acc: loc ? loc.acc : "", data };
   if (type === "pengunjung") rec.batas = !!C.BATAS_PENGUNJUNG_PER_HARI;
   const q = getQ(); q.push(rec);
@@ -463,7 +543,10 @@ async function reconcile() {
     const q = getQ(), keep = q.filter(r => gone.indexOf(r.id) < 0);
     if (keep.length !== q.length) setQ(keep);
     for (const id of gone) await G.del(id);
-    for (const r of getQ()) if (!r.idb && !byId[r.id]) { await G.put(stripIdb(r)); markQ(r.id, { idb: true }); }
+    for (const r of getQ()) {
+      if (!r.idb && !byId[r.id]) { await G.put(stripIdb(r)); markQ(r.id, { idb: true }); }
+      else if (!r.err && byId[r.id] && byId[r.id].err && !byId[r.id].done) await G.put(stripIdb(r));   // dibuka lagi untuk dikirim ulang (lihat ULANG)
+    }
   } catch (e) { /* IndexedDB tidak tersedia: antrean halaman tetap berjalan sendiri */ }
   updStatus();
 }
@@ -473,7 +556,7 @@ async function sync(manual) {
   if (!navigator.onLine) { if (manual) toast("Perangkat sedang offline. Data akan terkirim saat tersambung."); return; }
   if (syncing) return;
   syncing = true; syncFailed = false; updStatus();
-  let sent = 0, rejected = 0, dups = 0, failed = false;
+  let sent = 0, rejected = 0, dups = 0, held = 0, failed = false;
   const tried = {};
   try {
     for (;;) {
@@ -482,13 +565,14 @@ async function sync(manual) {
       tried[rec.id] = 1;
       const first = !rec.sent;
       if (first) markQ(rec.id, { sent: true });
-      const res = await G.post(rec), kind = G.classify(res);
+      const res = await G.post(rec), kind = G.classify(res, rec);
       if (kind === "ok" || kind === "dup") {
         setQ(getQ().filter(x => x.id !== rec.id)); G.del(rec.id).catch(() => { });
-        sent++; if (kind === "dup" && first) dups++;
+        sent++; if (kind === "dup" && first && rec.type !== "identitas") dups++;   // identitas ganda = usaha sudah terdaftar, bukan masalah
       } else if (kind === "reject") {
         rejected++; markQ(rec.id, { err: (res && res.message) || "ditolak" });
-      } else if (kind === "busy" || !res) { failed = true; break; }
+      } else if (kind === "hold") { held++; failed = true; if (!rec.tahan) markQ(rec.id, { tahan: 1 }); }   // server belum diperbarui: data tetap di HP, dikirim lagi nanti
+      else if (kind === "busy" || !res) { failed = true; break; }
       else {                                              // galat sementara di server: hitung, jangan diulang selamanya
         const f = (rec.fails || 0) + 1;
         if (f >= G.MAX_FAILS) { rejected++; markQ(rec.id, { err: "galat server", fails: f }); } else { markQ(rec.id, { fails: f }); failed = true; }
@@ -497,7 +581,8 @@ async function sync(manual) {
   } finally { syncing = false; syncFailed = failed; failRounds = failed ? failRounds + 1 : 0; updStatus(); armRetry(); }
   if (dups) toast("Data hari ini sudah pernah tercatat untuk akun atau perangkat ini, jadi tidak dicatat dua kali.");
   if (manual) {
-    if (failed) toast("Belum bisa terhubung ke server. Coba lagi saat sinyal lebih baik.");
+    if (held) toast("Data usaha tersimpan aman di HP dan akan terkirim otomatis begitu server siap menerima.");
+    else if (failed) toast("Belum bisa terhubung ke server. Coba lagi saat sinyal lebih baik.");
     else if (rejected) toast(`${sent} data terkirim, ${rejected} data ditolak server. Hubungi petugas BPS.`);
     else toast(sent ? `${sent} data berhasil terkirim.` : "Tidak ada data yang menunggu.");
   }
@@ -507,13 +592,16 @@ function armRetry() {
   const delay = Math.min(300000, 20000 * Math.pow(2, Math.max(0, failRounds - 1)));
   retryT = setTimeout(() => { retryT = null; sync(); }, delay);
 }
-async function serverStatus(email) {
+// GET ke Apps Script (cari usaha, status usaha). null bila offline, waktu habis, atau balasan rusak.
+async function getJSON(params, ms) {
   if (!C.APPS_SCRIPT_URL || !navigator.onLine) return null;
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 7000);
+  const ctl = typeof AbortController !== "undefined" ? new AbortController() : null, t = ctl ? setTimeout(() => ctl.abort(), ms || 9000) : null;
   try {
-    const r = await fetch(`${C.APPS_SCRIPT_URL}?action=status&email=${encodeURIComponent(email)}`, { signal: ctl.signal });
-    return await r.json();
-  } catch (e) { return null; } finally { clearTimeout(t); }
+    const url = C.APPS_SCRIPT_URL + (C.APPS_SCRIPT_URL.indexOf("?") >= 0 ? "&" : "?") + new URLSearchParams(params).toString();
+    const r = await fetch(url, { signal: ctl ? ctl.signal : undefined });
+    const j = await r.json();
+    return j && typeof j === "object" ? j : null;
+  } catch (e) { return null; } finally { if (t) clearTimeout(t); }
 }
 
 /* ---------- Status jaringan, banner, toast ---------- */
@@ -523,6 +611,7 @@ function syncState() {
   if (!n) return { cls: "ok", html: ic("check") + " Data sudah terkirim ke server" };
   if (!navigator.onLine) return { cls: "", html: ic("offline") + " Sedang offline. Data tersimpan di HP dan terkirim otomatis saat tersambung" };
   if (syncing) return { cls: "", html: '<span class="spin"></span> Mengirim ke server…' };
+  if (semuaDitahan()) return { cls: "", html: ic("check") + " Data tersimpan aman di HP dan terkirim otomatis nanti" };
   return { cls: "", html: ic("warn") + " Menunggu sinyal. Dicoba lagi otomatis" };
 }
 let lastN = 0, okUntil = 0, nbT = null;
@@ -541,6 +630,7 @@ function updStatus() {
   let st = "", msg = "", icon = "";
   if (!on) { st = "off"; icon = ic("offline"); msg = n ? `Mode offline · ${n} data tersimpan di HP dan terkirim otomatis saat tersambung.` : "Mode offline · Anda tetap bisa mengisi dan menyimpan. Data terkirim saat ada sinyal."; }
   else if (syncing && n) { st = "sync"; icon = '<span class="spin"></span>'; msg = `Mengirim ${n} data ke server…`; }
+  else if (n && syncFailed && semuaDitahan()) { st = "sync"; icon = ic("check"); msg = `${n} data tersimpan aman di HP dan terkirim otomatis begitu server siap menerima.`; }
   else if (n && syncFailed) { st = "warn"; icon = ic("warn"); msg = `Belum terhubung ke server · ${n} data menunggu dan dicoba lagi otomatis.`; }
   else if (Date.now() < okUntil) { st = "ok"; icon = ic("check"); msg = "Semua data sudah terkirim ke server."; }
   const nb = $("#netbar");
@@ -570,35 +660,70 @@ document.addEventListener("visibilitychange", () => {
 });
 addEventListener("pagehide", flushDraft);
 
-/* ---------- Pelaku usaha: akun & status ---------- */
-const mKey = e => "gsmp_m_" + e;
-const getM = e => { const m = ls.get(mKey(e), null) || {}; return { identitas: !!m.identitas, kar: m.kar || {} }; };
-const setM = (e, m) => ls.set(mKey(e), m);
-const isEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
-const isGmail = e => /^[^\s@]+@(gmail|googlemail)\.com$/i.test(e);
-// Gmail tidak membedakan titik dan tanda "+"; samakan agar satu akun = satu ID.
-function canonEmail(e) {
-  e = String(e || "").trim().toLowerCase();
-  const m = e.match(/^([^@\s]+)@(gmail\.com|googlemail\.com)$/);
-  if (!m) return e;
-  const local = m[1].split("+")[0].replace(/\./g, "");
-  return local ? local + "@gmail.com" : e;
+/* ---------- Pelaku usaha: usaha yang tersimpan di perangkat ---------- */
+// Tanpa Gmail: pelaku usaha dikenali dari nomor HP + nama usaha (kode usaha, lihat js/core.js).
+// Satu HP boleh dipakai untuk beberapa usaha (HP anak, HP petugas BPS). Daftar usaha di HP ini:
+//   gsmp_usaha = [{ kode, nama_usaha, nama_pelaku, no_hp, email }]   (email hanya untuk akun Gmail dari versi lama)
+//   gsmp_aktif = kode (atau email akun lama) usaha yang sedang dibuka
+//   gsmp_m_<kode atau email> = { identitas: sudah?, kar: { "yyyy-mm-dd": 1 } }
+const isEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e || ""));
+const isKode = k => /^U-[0-9A-Z]{7}$/.test(String(k || ""));
+const aidOf = a => (a && (a.kode || a.email)) || "";
+const mKey = id => "gsmp_m_" + id;
+const getM = id => { const m = ls.get(mKey(id), null) || {}; return { identitas: !!m.identitas, kar: m.kar || {} }; };
+const setM = (id, m) => ls.set(mKey(id), m);
+const getList = () => { const l = ls.get("gsmp_usaha", []); return Array.isArray(l) ? l.filter(a => a && (isKode(a.kode) || isEmail(a.email))) : []; };
+const labelAkun = a => a ? (a.nama_usaha || a.email || a.no_hp || "Usaha") : "";
+let akun = null;   // usaha yang sedang dibuka
+/** Simpan usaha ke daftar perangkat (paling baru di atas). lamaId: id lama (email) yang kini punya kode: statusnya disatukan. */
+function simpanAkun(a, lamaId, aktifkan) {
+  const id = aidOf(a);
+  const list = getList().filter(x => aidOf(x) !== id && !(lamaId && aidOf(x) === lamaId));
+  list.unshift(a);
+  ls.set("gsmp_usaha", list.slice(0, 80));
+  if (lamaId && lamaId !== id) {
+    const mo = getM(lamaId), mn = getM(id);
+    setM(id, { identitas: mo.identitas || mn.identitas, kar: Object.assign({}, mo.kar, mn.kar) });
+  }
+  if (aktifkan !== false) { akun = a; ls.set("gsmp_aktif", id); }
+  return a;
 }
-let emailSession = "";
-async function mergeServer(em) {
-  const s = await serverStatus(em);
-  if (!s || !s.ok) return false;
-  const m = getM(em);
-  if (s.identitas) m.identitas = true;
-  (s.tanggal_kar || []).forEach(t => { const d = normDate(t); if (d && m.kar[d] === undefined) m.kar[d] = 1; });
-  setM(em, m);
+function bukaAkun(id) { akun = getList().find(a => aidOf(a) === id) || null; ls.set("gsmp_aktif", akun ? id : ""); return akun; }
+function tutupAkun() { akun = null; ls.set("gsmp_aktif", ""); }
+// Pengguna versi lama (masuk dengan Gmail) otomatis pindah ke daftar usaha: tidak perlu mendaftar ulang.
+(function migrasiAkunLama() {
+  if (ls.get("gsmp_migrasi_v3", 0)) return;
+  const em = String(ls.get("gsmp_email", "") || "");
+  if (isEmail(em) && !getList().some(a => a.email === em)) {
+    ls.set("gsmp_usaha", [{ kode: "", email: em, nama_usaha: "", nama_pelaku: "", no_hp: "" }].concat(getList()));
+    if (!ls.get("gsmp_aktif", "")) ls.set("gsmp_aktif", em);
+  }
+  ls.set("gsmp_migrasi_v3", 1);
+})();
+bukaAkun(ls.get("gsmp_aktif", ""));
+function updWho() { const s = $(".who span"); if (s && akun) s.textContent = labelAkun(akun); }
+
+/** Samakan status usaha dengan server: identitas sudah ada? karakteristik tanggal berapa saja? Akun Gmail lama mendapat kode usahanya. */
+async function cekServer(a) {
+  if (!a) return false;
+  const s = a.kode ? await getJSON({ action: "akun", kode: a.kode }) : await getJSON({ action: "status", email: a.email });
+  if (!s || !s.ok || !Array.isArray(s.tanggal_kar)) return false;     // tidak ada jawaban, atau server versi lama belum mengenal action=akun
+  const aktif = !!akun && aidOf(akun) === aidOf(a);
+  let cur = a;
+  if (!a.kode && isKode(s.kode)) cur = simpanAkun(Object.assign({}, a, { kode: s.kode, nama_usaha: s.nama_usaha || a.nama_usaha }), aidOf(a), aktif);
+  else if (!a.nama_usaha && s.nama_usaha) cur = simpanAkun(Object.assign({}, a, { nama_usaha: s.nama_usaha }), null, aktif);
+  const id = aidOf(cur), m = getM(id);
+  if (s.identitas || s.ada) m.identitas = true;
+  s.tanggal_kar.forEach(t => { const d = normDate(t); if (d && m.kar[d] === undefined) m.kar[d] = 1; });
+  setM(id, m);
+  if (aktif) updWho();
   return true;
 }
 
 /* ---------- Tampilan umum ---------- */
 let deferredInstall = null, screen = "", renderDate = today();
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredInstall = e; const b = $("#installBtn"); if (b) b.hidden = false; });
-const brand = sub => sub ? `<div class="who"><span>${esc(sub)}</span><button type="button" class="lnk" data-act="logout">Ganti akun</button></div>` : "";
+const brand = sub => sub ? `<div class="who"><span>${esc(sub)}</span><button type="button" class="lnk" data-act="ganti">Ganti usaha</button></div>` : "";
 const back = () => `<button class="back" data-go="">${ic("go")} Beranda</button>`;
 function setView(html) {
   activeForm = null;
@@ -644,7 +769,7 @@ function confirmSheet(cfg) {
     const w = document.createElement("div");
     w.className = "sheet-wrap";
     const warns = (cfg.warns || []).map(t => `<div class="w">${ic("warn")}<span>${esc(t)}</span></div>`).join("");
-    w.innerHTML = `<div class="sheet-bd"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><h2 id="shT">${esc(cfg.title)}</h2><p class="s">${esc(cfg.sub || "")}</p><ul class="sum">${cfg.rows.map(r => `<li><span>${esc(r[0])}</span><b>${esc(r[1])}</b></li>`).join("")}</ul>${warns ? `<div class="warns">${warns}</div>` : ""}<div class="acts"><button type="button" class="btn sec" id="sheetNo">Periksa lagi</button><button type="button" class="btn" id="sheetOk">${esc(cfg.ok || "Ya, simpan")}</button></div></div>`;
+    w.innerHTML = `<div class="sheet-bd"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><h2 id="shT">${esc(cfg.title)}</h2><p class="s">${esc(cfg.sub || "")}</p><ul class="sum">${cfg.rows.map(r => `<li><span>${esc(r[0])}</span><b>${esc(r[1])}</b>${r[2] ? `<small>${esc(r[2])}</small>` : ""}</li>`).join("")}</ul>${warns ? `<div class="warns">${warns}</div>` : ""}<div class="acts"><button type="button" class="btn sec" id="sheetNo">Periksa lagi</button><button type="button" class="btn" id="sheetOk">${esc(cfg.ok || "Ya, simpan")}</button></div></div>`;
     document.body.appendChild(w);
     const prev = document.activeElement;
     let finished = false;
@@ -677,6 +802,8 @@ function formShell(title, sub, schema, onSubmit, o = {}) {
   if (o.draft && loadDraft(form, o.draft)) {
     $("#draftSlot").innerHTML = '<div class="draftbar"><span>Draf terakhir dipulihkan.</span><button type="button" id="draftReset">Mulai dari awal</button></div>';
     $("#draftReset").onclick = () => { clearDraft(o.draft); if (o.again) o.again(); };
+  } else if (o.prefill) {
+    Object.keys(o.prefill).forEach(k => { const el = form.elements[k]; if (el && !el.readOnly && o.prefill[k]) el.value = o.prefill[k]; });
   }
   wire(form, schema, o);
   startLoc();
@@ -687,7 +814,8 @@ function formShell(title, sub, schema, onSubmit, o = {}) {
     const { data, errs } = collect(form, schema);
     const all = errs.length ? errs : (o.check ? o.check(data) : []);
     if (all.length) { showErrors(form, all); return; }
-    if (o.confirm && !(await confirmSheet(o.confirm(data)))) return;
+    const cf = o.confirm ? o.confirm(data) : null;      // null = tidak perlu konfirmasi
+    if (cf && !(await confirmSheet(cf))) return;
     busy = true; btn.disabled = true; btn.classList.remove("ready"); btn.classList.add("busy"); btn.textContent = o.busy || "Menyimpan…";
     try {
       if (!loc) loc = await getLoc(true);
@@ -703,98 +831,161 @@ function formShell(title, sub, schema, onSubmit, o = {}) {
 }
 
 /* ---------- Pelaku usaha ---------- */
-function vLogin() {
-  screen = "login";
-  setView(`${back()}
-  <div class="ph"><h1>Masuk pelaku usaha</h1><p>Gunakan akun Gmail Anda. Email dipakai sebagai ID unik pelaku usaha. Cukup masuk satu kali di perangkat ini.</p></div>
-  <div class="grp"><div id="gbtn" style="margin-bottom:12px"></div>
-    <form id="lf" novalidate><label class="f">Gmail<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="nama@gmail.com" value="${esc(ls.get("gsmp_email", ""))}"></label>
-    <div class="err" id="le" role="alert"></div><button class="btn" style="margin-bottom:12px">Lanjut</button></form></div>`);
-  $("#lf").onsubmit = async e => {
-    e.preventDefault();
-    const em = e.target.email.value.trim();
-    if (!isGmail(em) || canonEmail(em).length < 11) { $("#le").textContent = "Masukkan alamat Gmail yang valid (diakhiri @gmail.com)."; buzz(40); return; }
-    await loginAs(em);
-  };
-  initGoogle();
+// Pendaftaran yang terputus (aplikasi tertutup saat mengisi identitas): drafnya bisa dilanjutkan tanpa mengetik nomor lagi.
+function drafDaftar() {
+  const out = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const m = String(localStorage.key(i) || "").match(/^gsmp_draft_ident:hp:(0\d{8,13})$/);
+      const d = m ? ls.get(m[0], null) : null;
+      if (d && d.v && Date.now() - d.t <= DRAFT_TTL) out.push({ hp: m[1], nama: String(d.v.nama_usaha || "").trim(), t: d.t });
+    }
+  } catch (e) { /* penyimpanan tidak tersedia */ }
+  return out.sort((a, b) => b.t - a.t).slice(0, 3);
 }
-async function loginAs(em) {
-  emailSession = canonEmail(em);
-  ls.set("gsmp_email", emailSession);
+// Langkah masuk: nomor HP -> (cari di server) pilih usaha yang sudah terdaftar, atau daftar baru.
+function vMasuk(pesan) {
+  screen = "masuk";
+  const list = getList(), t = today(), dd = drafDaftar();
+  const items = list.map(a => {
+    const id = aidOf(a), sudah = getM(id).kar[t] !== undefined;
+    const ket = [a.no_hp || (a.email ? "Akun lama (Gmail)" : ""), sudah ? "sudah mengisi hari ini" : ""].filter(Boolean).join(" · ");
+    return `<button type="button" class="role akun" data-act="pilih" data-id="${esc(id)}"><span class="tile">${ic(sudah ? "check" : "store")}</span><span><b>${esc(labelAkun(a))}</b><small>${esc(ket)}</small></span><span class="go">${ic("go")}</span></button>`;
+  }).join("");
+  const drafs = dd.map(d => `<button type="button" class="role akun" data-act="daftar" data-hp="${esc(d.hp)}"><span class="tile">${ic("store")}</span><span><b>${esc(d.nama || "Usaha baru")}</b><small>${esc(d.hp)} · pendaftaran belum selesai</small></span><span class="go">${ic("go")}</span></button>`).join("");
+  const ada = list.length || dd.length;
+  setView(`${back()}
+  <div class="ph"><h1>Pelaku usaha</h1><p>${list.length ? "Ketuk nama usaha untuk mengisi data hari ini, atau masukkan nomor HP untuk usaha lain." : dd.length ? "Ketuk untuk melanjutkan pendaftaran, atau masukkan nomor HP untuk usaha lain." : "Masukkan nomor HP. Cukup sekali di HP ini: hari berikutnya aplikasi langsung membuka form harian."}</p></div>
+  ${dd.length ? `<h2 class="lbl">Lanjutkan pendaftaran</h2><div class="roles akuns" id="drafDaftar">${drafs}</div>` : ""}
+  ${list.length ? `<h2 class="lbl">Usaha di HP ini</h2><div class="roles akuns" id="usahaHp">${items}</div>` : ""}
+  ${ada ? `<h2 class="lbl">Usaha lain</h2>` : ""}
+  <form id="mf" class="grp" novalidate autocomplete="off">
+    <label class="f" data-f="hp">Nomor HP pelaku usaha<span class="h">Nomor yang dipakai saat mendaftar. Boleh nomor anak atau keluarga.</span><input name="hp" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="08xxxxxxxxxx"><span class="em" role="alert"></span></label>
+    ${pesan ? `<div class="err" role="alert">${esc(pesan)}</div>` : ""}
+    <button class="btn" id="mfb" style="margin-bottom:14px">Lanjut</button>
+  </form>`);
+  const f = $("#mf");
+  f.onsubmit = e => { e.preventDefault(); lanjutHp(f.hp.value); };
+  f.hp.oninput = () => { const w = $('[data-f="hp"]', f); w.classList.remove("bad"); };
+}
+async function lanjutHp(raw) {
+  const hp = G.normHp(raw), w = $('[data-f="hp"]');
+  if (!G.hpValid(hp) || !/^[\d\s\-+().]+$/.test(String(raw).trim())) {
+    if (w) { w.classList.add("bad"); $(".em", w).textContent = "Nomor HP belum benar. Contoh: 081234567890"; }
+    buzz(40); return;
+  }
+  const lokal = getList().filter(a => a.no_hp && G.normHp(a.no_hp) === hp);
+  if (!C.APPS_SCRIPT_URL || !navigator.onLine) return vPilih(hp, lokal, [], C.APPS_SCRIPT_URL ? "offline" : "lokal");
   const t = ++routeToken;
-  vLoading("Memeriksa data pelaku usaha…");
-  await mergeServer(emailSession);
+  vLoading("Mencari usaha dengan nomor " + hp + "…");
+  const res = await getJSON({ action: "cari", hp }, 12000);
+  if (t !== routeToken) return;
+  if (!res) return vPilih(hp, lokal, [], "gagal");
+  if (!Array.isArray(res.usaha)) return vPilih(hp, lokal, [], "lama");   // server versi lama: belum bisa mencari
+  vPilih(hp, lokal, res.usaha.filter(u => u && isKode(u.kode)), "ok");
+}
+// st: ok | gagal (server tidak menjawab) | offline | lama (server belum diperbarui) | lokal (tanpa server)
+function vPilih(hp, lokal, server, st) {
+  const ada = {}, calon = [];
+  server.forEach(u => { if (!ada[u.kode]) { ada[u.kode] = 1; calon.push({ kode: u.kode, nama_usaha: u.nama_usaha || "", dari: "server" }); } });
+  lokal.forEach(a => { const id = aidOf(a); if (!ada[id] && !(a.kode && ada[a.kode])) { ada[id] = 1; calon.push(Object.assign({ dari: "lokal" }, a)); } });
+  if (!calon.length && (st === "ok" || st === "lama" || st === "lokal")) return vIdentitas(hp);   // nomor baru: langsung daftar
+  screen = "pilih";
+  const info = {
+    ok: calon.length === 1 ? "Usaha ini terdaftar dengan nomor tersebut. Ketuk untuk melanjutkan." : "Beberapa usaha terdaftar dengan nomor tersebut. Pilih usaha Anda.",
+    gagal: "Belum bisa memeriksa ke server (sinyal lemah?). Coba lagi. Bila usaha belum pernah didaftarkan, boleh langsung daftar.",
+    offline: "Sedang offline. Bila usaha ini sudah pernah didaftarkan dari HP lain, sebaiknya tunggu sinyal lalu coba lagi agar tidak terdaftar dua kali.",
+    lama: "", lokal: ""
+  }[st];
+  setView(`${back()}<div class="who"><span>Nomor ${esc(hp)}</span><button type="button" class="lnk" data-act="ganti">Ganti nomor</button></div>
+  <div class="ph"><h1>${calon.length ? "Pilih usaha" : "Daftarkan usaha"}</h1>${info ? `<p>${esc(info)}</p>` : ""}</div>
+  ${calon.length ? `<div class="roles akuns">${calon.map((c, i) => `<button type="button" class="role akun" data-calon="${i}"><span class="tile">${ic("store")}</span><span><b>${esc(c.nama_usaha || c.email || "Usaha")}</b><small>${esc(c.dari === "server" ? "Terdaftar" : "Tersimpan di HP ini")}</small></span><span class="go">${ic("go")}</span></button>`).join("")}</div>` : ""}
+  ${st === "gagal" || st === "offline" ? `<button type="button" class="btn" id="cobaLagi" style="margin-top:16px">Coba lagi</button>` : ""}
+  <button type="button" class="btn sec" id="daftarBaru" style="margin-top:12px">${calon.length ? "Daftarkan usaha lain dengan nomor ini" : "Daftarkan usaha baru"}</button>`);
+  $$("[data-calon]").forEach(b => { b.onclick = () => pakaiUsaha(calon[Number(b.dataset.calon)], hp); });
+  const cl = $("#cobaLagi"); if (cl) cl.onclick = () => lanjutHp(hp);
+  $("#daftarBaru").onclick = () => vIdentitas(hp);
+}
+async function pakaiUsaha(c, hp) {
+  let a;
+  if (c.dari === "lokal") { a = Object.assign({}, c); delete a.dari; }
+  else {
+    const lama = getList().find(x => x.kode === c.kode);
+    a = Object.assign({ email: "", nama_pelaku: "", no_hp: hp }, lama || {}, { kode: c.kode, nama_usaha: c.nama_usaha || (lama && lama.nama_usaha) || "" });
+    const m = getM(c.kode); m.identitas = true; setM(c.kode, m);   // sudah terdaftar di server
+  }
+  simpanAkun(a);
+  const t = ++routeToken;
+  vLoading("Membuka data usaha…");
+  await cekServer(a);
   if (t !== routeToken) return;
   vMerchant();
 }
-function initGoogle() {
-  if (!C.GOOGLE_CLIENT_ID || !navigator.onLine) return;
-  const s = document.createElement("script");
-  s.src = "https://accounts.google.com/gsi/client"; s.async = true;
-  s.onload = () => {
-    google.accounts.id.initialize({ client_id: C.GOOGLE_CLIENT_ID, callback: r => {
-      try {
-        const pl = JSON.parse(atob(r.credential.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-        if (pl.email) loginAs(pl.email);
-      } catch (e) { /* abaikan */ }
-    } });
-    google.accounts.id.renderButton($("#gbtn"), { theme: "outline", size: "large", text: "signin_with", locale: "id" });
-  };
-  document.head.appendChild(s);
-}
-// Masuk otomatis: email terakhir diingat, jadi besok pelaku usaha langsung ke form harian.
+// Masuk otomatis: usaha terakhir diingat, jadi hari berikutnya langsung ke form harian.
 async function enterMerchant(token) {
-  if (!emailSession) { const saved = ls.get("gsmp_email", ""); if (isEmail(saved)) emailSession = saved; }
-  if (!emailSession) return vLogin();
-  const em = emailSession;
-  if (!getM(em).identitas && C.APPS_SCRIPT_URL && navigator.onLine) {
-    vLoading("Memeriksa data pelaku usaha…");
-    await mergeServer(em);
+  if (!akun) return vMasuk();
+  const a = akun;
+  if (!getM(aidOf(a)).identitas && C.APPS_SCRIPT_URL && navigator.onLine) {
+    vLoading("Memeriksa data usaha…");
+    await cekServer(a);
     if (token !== routeToken) return;
     return vMerchant();
   }
   vMerchant();
   // cek di latar belakang: sudah mengisi hari ini dari perangkat lain?
-  mergeServer(em).then(ok => {
-    if (ok && token === routeToken && screen === "form" && getM(em).kar[today()] !== undefined) vMerchant();
+  cekServer(a).then(ok => {
+    if (ok && token === routeToken && akun && screen === "form" && getM(aidOf(akun)).kar[today()] !== undefined) vMerchant();
   });
 }
 function vMerchant() {
-  if (!emailSession) return vLogin();
-  const m = getM(emailSession);
-  if (!m.identitas) return vIdentitas();
+  if (!akun) return vMasuk();
+  const m = getM(aidOf(akun));
+  if (!m.identitas) return vIdentitas(akun.no_hp || "");
   if (m.kar[today()] !== undefined) return vDone("pelaku", true);
   return vKarakteristik();
 }
-function vIdentitas() {
+function vIdentitas(hp) {
+  const lama = akun && !getM(aidOf(akun)).identitas ? akun : null;   // usaha di HP ini yang belum mengisi identitas (mis. akun Gmail lama)
+  const did = "ident:" + (lama ? aidOf(lama) : "hp:" + G.normHp(hp || ""));
   formShell("Identitas usaha", "Diisi satu kali saja, pada hari pertama.", S_IDENT, data => {
     // satu kolom rincian: makanan/minuman/rokok atau barang/jasa
     data.jenis_usaha_rinci = data.jenis_dijual || data.jenis_barang_jasa || "";
     delete data.jenis_dijual; delete data.jenis_barang_jasa;
-    const rec = enqueue("identitas", emailSession, data);
+    const a = { kode: G.kodeUsaha(data.no_hp, data.nama_usaha), email: lama ? lama.email || "" : "", nama_usaha: data.nama_usaha, nama_pelaku: data.nama_pelaku, no_hp: data.no_hp };
+    const rec = enqueue("identitas", a, data);
     if (!rec) return false;
-    const m = getM(emailSession); m.identitas = true; setM(emailSession, m);
+    simpanAkun(a, lama ? aidOf(lama) : null);
+    const m = getM(a.kode); m.identitas = true; setM(a.kode, m);
+    if (m.kar[today()] !== undefined) return vDone("pelaku", true);
     vKarakteristik(true);
-  }, { step: 1, who: emailSession, btn: "Lanjut", busy: "Memproses…", draft: "ident:" + emailSession, again: vIdentitas });
+  }, { step: 1, who: lama ? labelAkun(lama) : (hp ? "Nomor " + G.normHp(hp) : ""), btn: "Lanjut", busy: "Memproses…", draft: did,
+    again: () => vIdentitas(hp), prefill: hp ? { no_hp: G.normHp(hp) } : null });
 }
 function vKarakteristik(first) {
+  const a = akun;
+  const rupiah = n => "Rp " + fmtRp(n);
   formShell("Karakteristik usaha", (first ? "Identitas tersimpan. " : "") + "Diisi satu kali setiap hari.", S_KAR, data => {
-    const rec = enqueue("karakteristik", emailSession, data);
+    const cur = akun || a;
+    const rec = enqueue("karakteristik", cur, data);
     if (!rec) return false;
-    const m = getM(emailSession); m.kar[rec.date] = 1; setM(emailSession, m);
+    const id = aidOf(cur), m = getM(id); m.kar[rec.date] = 1; setM(id, m);
     vDone("pelaku");
   }, Object.assign({
-    who: emailSession, draft: "kar:" + emailSession + ":" + today(), again: () => vKarakteristik(first),
+    who: labelAkun(a), draft: "kar:" + aidOf(a) + ":" + today(), again: () => vKarakteristik(first),
     confirm: d => {
-      const rupiah = n => "Rp " + fmtRp(n), warns = [];
-      if (d.pendapatan_harian > d.omzet_harian) warns.push("Pendapatan lebih besar dari omzet. Pastikan angkanya sudah benar.");
+      const warns = [];
+      if (d.pendapatan_harian > d.omzet_harian) warns.push("Pendapatan lebih besar dari omzet. Pendapatan adalah omzet dikurangi biaya, jadi biasanya lebih kecil. Periksa lagi.");
       if (d.pengeluaran_harian > d.omzet_harian) warns.push("Pengeluaran lebih besar dari omzet hari ini.");
-      if (d.omzet_harian > 100000000) warns.push("Omzet di atas Rp 100 juta per hari. Periksa jumlah nolnya.");
+      [["omzet_harian", "Omzet"], ["pendapatan_harian", "Pendapatan"], ["pengeluaran_harian", "Pengeluaran"]].forEach(x => {
+        if (d[x[0]] > 20000000) warns.push(x[1] + " di atas Rp 20 juta per hari. Periksa jumlah nolnya.");
+      });
+      if (d.jumlah_transaksi > 2000) warns.push("Lebih dari 2.000 transaksi per hari. Periksa lagi.");
       if (d.omzet_harian === 0 && d.jumlah_transaksi > 0) warns.push("Omzet Rp 0 tetapi ada transaksi.");
       if (d.omzet_harian > 0 && d.jumlah_transaksi === 0) warns.push("Ada omzet tetapi jumlah transaksi 0.");
-      return { title: "Simpan data hari ini?", sub: "Setelah disimpan, isian tidak dapat diubah dari aplikasi.", ok: "Ya, simpan", warns,
-        rows: [["Omzet harian", rupiah(d.omzet_harian)], ["Pendapatan", rupiah(d.pendapatan_harian)], ["Jumlah transaksi", d.jumlah_transaksi + " transaksi"],
-          ["Pekerja", d.tk_dibayar + " dibayar, " + d.tk_tidak_dibayar + " tidak dibayar"], ["Total pengeluaran", rupiah(d.pengeluaran_harian)]] };
+      return { title: "Simpan data hari ini?", sub: "Periksa angka dan kata-katanya. Setelah disimpan, isian tidak dapat diubah dari aplikasi.", ok: "Ya, simpan", warns,
+        rows: [["Omzet harian", rupiah(d.omzet_harian), kataRp(d.omzet_harian)], ["Pendapatan", rupiah(d.pendapatan_harian), kataRp(d.pendapatan_harian)],
+          ["Jumlah transaksi", d.jumlah_transaksi + " transaksi"], ["Pekerja", d.tk_dibayar + " dibayar, " + d.tk_tidak_dibayar + " tidak dibayar"],
+          ["Total pengeluaran", rupiah(d.pengeluaran_harian), kataRp(d.pengeluaran_harian)]] };
     }
   }, first ? { step: 2 } : {}));
 }
@@ -827,12 +1018,24 @@ function vPengunjung() {
     bindQr(); updStatus(); return;
   }
   formShell("Form pengunjung", C.BATAS_PENGUNJUNG_PER_HARI ? "Diisi satu kali per hari." : "Isi sesuai jawaban pengunjung.", S_PENG, data => {
-    const rec = enqueue("pengunjung", "", data);
+    data.dom_kecamatan = data.kec_bt || data.kec_kota || data.kec_lain || "";
+    delete data.kec_bt; delete data.kec_kota; delete data.kec_lain;
+    const rec = enqueue("pengunjung", null, data);
     if (!rec) return false;
     const v = ls.get("gsmp_vis", {}); v[rec.date] = 1; ls.set("gsmp_vis", v);
     vDone("pengunjung");
   }, { pre: qrPanel(), draft: "peng:" + today(), again: vPengunjung,
-    check: d => ((Number(d.lama_jam) || 0) * 60 + (Number(d.lama_menit) || 0)) > 0 ? [] : [{ k: "lama_menit", l: "Lama kunjungan", msg: "tidak boleh 0 jam 0 menit" }] });
+    check: d => ((Number(d.lama_jam) || 0) * 60 + (Number(d.lama_menit) || 0)) > 0 ? [] : [{ k: "lama_menit", l: "Lama kunjungan", msg: "tidak boleh 0 jam 0 menit" }],
+    // konfirmasi hanya bila angkanya janggal (kemungkinan salah ketik nol)
+    confirm: d => {
+      const warns = [];
+      if (d.pg_total > 5000000) warns.push("Total pengeluaran di atas Rp 5 juta. Periksa jumlah nolnya.");
+      if (d.nilai_produk_lokal > 5000000) warns.push("Pembelian produk lokal di atas Rp 5 juta. Periksa jumlah nolnya.");
+      if (d.nilai_produk_lokal > d.pg_total) warns.push("Pembelian produk lokal lebih besar dari total pengeluaran.");
+      if (!warns.length) return null;
+      return { title: "Periksa angka pengeluaran", sub: "Pastikan jumlah nolnya benar sebelum disimpan.", ok: "Sudah benar, simpan", warns,
+        rows: [["Total pengeluaran", "Rp " + fmtRp(d.pg_total), kataRp(d.pg_total)]].concat(d.nilai_produk_lokal ? [["Produk lokal", "Rp " + fmtRp(d.nilai_produk_lokal), kataRp(d.nilai_produk_lokal)]] : []) };
+    } });
   bindQr();
 }
 function confettiHtml() {
@@ -850,11 +1053,12 @@ function doneHtml(role, already) {
   <p>${already ? "Form hanya dapat diisi sekali dalam sehari. " : "Data Anda tersimpan. "}${role === "pelaku" ? "Silakan kembali besok untuk mengisi karakteristik usaha harian." : (already ? "" : "Selamat menikmati Gebyar Semarak Merah Putih.")}</p>
   <div class="syncline ${s.cls}" id="syncNote">${s.html}</div>
   ${again ? '<button class="btn" data-go="pengunjung">Isi untuk pengunjung berikutnya</button>' : ""}
+  ${role === "pelaku" ? '<button class="btn sec" data-act="ganti">Isi untuk usaha lain</button>' : ""}
   <button class="btn sec" data-go="">Kembali ke beranda</button></div>`;
 }
 function vDone(role, already) {
   screen = "done";
-  setView(`${role === "pelaku" ? brand(emailSession) : ""}${doneHtml(role, already)}`);
+  setView(`${role === "pelaku" ? brand(labelAkun(akun)) : ""}${doneHtml(role, already)}`);
   if (!already) { buzz(30); updStatus(); }
 }
 
@@ -872,15 +1076,25 @@ function route() {
   vHome();
 }
 document.addEventListener("click", async e => {
-  if (e.target.closest("[data-act=logout]")) {
-    emailSession = ""; ls.set("gsmp_email", ""); routeToken++;
-    vLogin(); return;
+  const cur = (location.hash || "").replace(/^#\/?/, "");
+  if (e.target.closest("[data-act=ganti]")) {          // ganti usaha / nomor: kembali ke layar masuk (usaha lain tetap tersimpan)
+    flushDraft(); tutupAkun();
+    if (cur === "pelaku-usaha") route(); else location.hash = "pelaku-usaha";
+    return;
   }
+  const pl = e.target.closest("[data-act=pilih]");
+  if (pl) {
+    bukaAkun(pl.dataset.id);
+    if (cur === "pelaku-usaha") route(); else location.hash = "pelaku-usaha";
+    return;
+  }
+  const dl = e.target.closest("[data-act=daftar]");
+  if (dl) { ++routeToken; tutupAkun(); vIdentitas(dl.dataset.hp); return; }   // lanjutkan pendaftaran yang terputus
   if (e.target.closest("[data-act=copy]")) { toast(await copyText(appUrl()) ? "Tautan form pengunjung disalin." : "Tidak bisa menyalin. Salin tautan secara manual."); return; }
   if (e.target.closest("[data-act=share]")) { try { await navigator.share({ title: "Gebyar Semarak Merah Putih", text: "Isi form pengunjung bazar", url: appUrl() }); } catch (err) { /* dibatalkan */ } return; }
   const b = e.target.closest("[data-go]");
   if (!b) return;
-  const g = b.dataset.go, cur = (location.hash || "").replace(/^#/, "");
+  const g = b.dataset.go;
   if (cur === g) route(); else location.hash = g;
 });
 // riak sentuh pada tombol
@@ -896,11 +1110,18 @@ document.addEventListener("pointerdown", e => {
 });
 addEventListener("hashchange", route);
 if (new URLSearchParams(location.search).get("role") === "pengunjung") history.replaceState(null, "", location.pathname + "#pengunjung");
+// Dibuka dari ikon aplikasi atau tautan utama di HP yang sudah punya usaha: langsung ke form harian pelaku usaha.
+else if (!location.hash && akun) history.replaceState(null, "", location.pathname + location.search + "#pelaku-usaha");
 
 /* ---------- Mulai ---------- */
 function setHH() { const t = $("#top"); if (t) document.documentElement.style.setProperty("--hh", t.offsetHeight + "px"); }
 addEventListener("resize", setHH); addEventListener("load", setHH); setHH();
 if (window.ResizeObserver && $("#top")) new ResizeObserver(setHH).observe($("#top"));   // tinggi header berubah saat tombol "belum terkirim" muncul
+// Data usaha yang sempat ditolak karena masalah pengiriman (server atau berkas aplikasi versi lama, mis. "email tidak valid"
+// sebelum Apps Script diperbarui): buka lagi agar terkirim otomatis.
+const ULANG = /email tidak valid|kode usaha tidak valid/i;
+const perluUlang = r => r.err && !r.email && r.type !== "pengunjung" && ULANG.test(r.err);
+if (getQ().some(perluUlang)) setQ(getQ().map(r => perluUlang(r) ? Object.assign({}, r, { err: "", fails: 0 }) : r));
 updStatus(); route(); sync(); armRetry(); reconcile(); if (getQ().length) regSync();
 
 /* ---------- Service worker & pembaruan ---------- */

@@ -1,6 +1,6 @@
 importScripts("js/config.js", "js/core.js");
 
-const CACHE = "gsmp-v10";
+const CACHE = "gsmp-v11";
 const ASSETS = ["./", "index.html", "css/style.css", "js/app.js", "js/core.js", "js/config.js", "js/qrcode.js", "manifest.webmanifest",
   "assets/logo-bps.png", "assets/logo-mark.png", "assets/icon-192.png", "assets/icon-512.png", "assets/icon-maskable-512.png"];
 
@@ -31,14 +31,17 @@ self.addEventListener("fetch", e => {
 
 // Background Sync: data yang tertinggal di outbox dikirim walau aplikasi sudah ditutup, begitu sinyal kembali.
 async function flushOutbox() {
-  const recs = (await GSMP.all()).filter(r => !r.err && !r.done);
+  // urut waktu pengisian (identitas lebih dulu dari karakteristik usaha yang sama), bukan urutan acak id
+  const recs = (await GSMP.all()).filter(r => !r.err && !r.done)
+    .sort((a, b) => String(a.ts).localeCompare(String(b.ts)) || (a.type === "identitas" ? -1 : 0) - (b.type === "identitas" ? -1 : 0));
   let retry = false;
   for (const rec of recs) {
     const res = await GSMP.post(rec, 45000, "sw");
-    const kind = GSMP.classify(res);
+    const kind = GSMP.classify(res, rec);
     if (kind === "ok" || kind === "dup") { await GSMP.put({ id: rec.id, done: true }); continue; }   // penanda "sudah terkirim"; halaman yang membersihkan
     if (kind === "reject") { await GSMP.put(Object.assign({}, rec, { err: (res && res.message) || "ditolak" })); continue; }
     retry = true;
+    if (kind === "hold") continue;                       // server belum diperbarui: simpan, coba lagi nanti (tidak dihitung gagal)
     if (!res || kind === "busy") break;                  // jaringan putus / server sibuk: berhenti dan coba lagi nanti
     const fails = (rec.fails || 0) + 1;                  // server menjawab galat: hitung, jangan diulang selamanya
     await GSMP.put(Object.assign({}, rec, fails >= GSMP.MAX_FAILS ? { err: "galat server" } : { fails }));

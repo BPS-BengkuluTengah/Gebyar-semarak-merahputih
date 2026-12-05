@@ -1,7 +1,24 @@
-/* Inti bersama (halaman dan service worker): format kirim, outbox IndexedDB, klasifikasi balasan server. */
+/* Inti bersama (halaman dan service worker): kode usaha, format kirim, outbox IndexedDB, klasifikasi balasan server. */
 (function (g) {
   "use strict";
   var C = function () { return g.APP_CONFIG || {}; };
+
+  // ---- Kode usaha: nomor HP + nama usaha. SAMA PERSIS dengan apps-script/Code.gs (kodeUsaha_). ----
+  // Dihitung di HP (juga saat offline) sehingga identitas dan karakteristik harian selalu terhubung ke usaha yang sama.
+  function normHp(s) {
+    var d = String(s == null ? "" : s).replace(/\D/g, "");
+    if (d.indexOf("62") === 0) d = "0" + d.slice(2); else if (d.charAt(0) === "8") d = "0" + d;
+    return d;
+  }
+  function hpValid(s) { return /^0\d{8,13}$/.test(normHp(s)); }
+  function normNama(s) { return String(s == null ? "" : s).toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/^\s+|\s+$/g, ""); }
+  function kodeUsaha(hp, nama) {
+    var s = normHp(hp) + "|" + normNama(nama), h = 0x811c9dc5;   // FNV-1a 32 bit
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h += (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24); h = h >>> 0; }
+    var c = h.toString(36).toUpperCase();
+    while (c.length < 7) c = "0" + c;
+    return "U-" + c;
+  }
 
   // Awalan apostrof membuat Google Sheets menyimpan isian sebagai TEKS (apostrof tidak tampil):
   // nol di depan no HP tidak hilang, tanggal tidak berubah tipe, isian berawalan "=" tidak jadi rumus.
@@ -10,7 +27,7 @@
   function wire(rec, via) {
     var d = {};
     Object.keys(rec.data || {}).forEach(function (k) { d[k] = txt(rec.data[k]); });
-    return { id: rec.id, type: rec.type, date: txt(rec.date), ts: txt(rec.ts), email: rec.email, device: rec.device,
+    return { id: rec.id, type: rec.type, date: txt(rec.date), ts: txt(rec.ts), email: rec.email || "", kode: rec.kode || "", device: rec.device,
       ver: rec.ver, lat: rec.lat, lng: rec.lng, acc: rec.acc, batas: rec.batas, via: via, data: d };
   }
 
@@ -51,13 +68,18 @@
       .then(function (x) { if (t) clearTimeout(t); return x; });
   }
   // ok: tersimpan | dup: sudah ada | busy: server sibuk | reject: data tidak sah (tetap di perangkat) | retry: coba lagi nanti
-  function classify(res) {
+  // hold: data usaha tanpa email ditolak server versi lama (sebelum Apps Script diperbarui): simpan, kirim lagi nanti
+  function classify(res, rec) {
     if (!res || typeof res !== "object") return "retry";
     if (res.ok && res.status === "duplicate") return "dup";
     if (res.ok) return "ok";
     if (res.status === "busy") return "busy";
-    if (res.status === "invalid") return "reject";
+    if (res.status === "invalid") {
+      if (rec && !rec.email && rec.type !== "pengunjung" && /email/i.test(String(res.message || ""))) return "hold";
+      return "reject";
+    }
     return "retry";
   }
-  g.GSMP = { txt: txt, wire: wire, put: put, del: del, all: all, post: post, classify: classify, MAX_FAILS: 6 };
+  g.GSMP = { txt: txt, wire: wire, put: put, del: del, all: all, post: post, classify: classify, MAX_FAILS: 6,
+    normHp: normHp, hpValid: hpValid, normNama: normNama, kodeUsaha: kodeUsaha };
 })(typeof self !== "undefined" ? self : this);

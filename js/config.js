@@ -2,8 +2,6 @@
 self.APP_CONFIG = {
   // URL Web App Google Apps Script (hasil Deploy > Aplikasi web). Kosongkan = data hanya tersimpan di perangkat.
   APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbz5Qn9VFeNqgjKBu6V9aWZSZTwMi4_qR9wDlgDdw8G06eWkRFIkFLo4cMoRYd45Gsqxow/exec",
-  // (Opsional) Google OAuth Client ID agar email Gmail terisi otomatis lewat tombol "Masuk dengan Google".
-  GOOGLE_CLIENT_ID: "",
   // Batasi 1 pengisian form pengunjung per perangkat per hari (sesuai ketentuan). Set false jika petugas
   // mewawancarai banyak pengunjung dengan satu perangkat (server ikut menerima semuanya, tanpa batas).
   BATAS_PENGUNJUNG_PER_HARI: true,
