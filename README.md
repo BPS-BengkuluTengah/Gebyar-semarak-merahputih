@@ -40,6 +40,7 @@ Buku panduan pengguna (PDF): `docs/Buku-Panduan-Gebyar-Semarak-Merah-Putih.pdf` 
 - Balasan galat sementara dari server diulang; data baru ditandai "ditolak" setelah 6 kali gagal atau bila server menyatakan tidak sah (tetap tersimpan di HP, dapat dikirim manual lewat tombol "N belum terkirim").
 - **Masa peralihan:** bila Apps Script belum diperbarui ke versi 5, data pelaku usaha yang mendaftar dengan nomor HP **ditahan aman di HP** (tidak dihitung gagal) dan terkirim otomatis setelah Apps Script diperbarui. Akun Gmail lama tetap berjalan dan otomatis mendapat kode usaha.
 - Pembaruan aplikasi yang terputus sinyal (berkas lama dan baru bercampur di cache HP) dideteksi dan diperbaiki sendiri.
+- Versi baru sampai sendiri ke HP yang pernah membuka aplikasi: begitu aplikasi dibuka dengan internet, versi baru diunduh dan halaman dimuat ulang otomatis. Kalau pengguna sedang mengetik isian, muat ulang ditunda sampai pindah layar, dan isian tetap tersimpan.
 - Semua isian teks dikirim berawalan apostrof sehingga Google Sheets menyimpannya sebagai teks (nol di depan no HP tidak hilang, tanggal tidak berubah tipe, isian berawalan `=` tidak dijalankan sebagai rumus).
 
 ## Pemasangan

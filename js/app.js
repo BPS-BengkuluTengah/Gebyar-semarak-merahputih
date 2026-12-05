@@ -652,11 +652,28 @@ function toast(msg) {
 }
 $("#pendingBtn").onclick = () => sync(true);
 const updBtn = $("#updBtn");
-if (updBtn) updBtn.onclick = () => location.reload();
+if (updBtn) updBtn.onclick = () => { flushDraft(); location.reload(); };
+let perluMuatUlang = false;
+function muatUlangBilaAman(pindah) {   // pindah: pengguna sedang meninggalkan layar ini (isian sudah disimpan sebagai draf)
+  if (!perluMuatUlang) return false;
+  const sibuk = (!pindah && ((screen === "form" && activeForm && activeForm.touched) || screen === "done")) || screen === "loading" ||
+    syncing || !!document.querySelector(".sheet-wrap");
+  let baru = 0;
+  try { baru = Number(sessionStorage.getItem("gsmp_muat_ulang")) || 0; } catch (e) { /* abaikan */ }
+  if (sibuk || Date.now() - baru < 15000) { if (updBtn) updBtn.hidden = false; return false; }   // jangan berulang-ulang
+  try { sessionStorage.setItem("gsmp_muat_ulang", String(Date.now())); } catch (e) { /* abaikan */ }
+  flushDraft();
+  location.reload();
+  return true;
+}
+// cek pembaruan setiap kali aplikasi dibuka lagi dari latar belakang
+function cekPembaruan() { try { navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => { }); } catch (e) { /* abaikan */ } }
 addEventListener("online", () => { failRounds = 0; updStatus(); sync(); regSync(); });
 addEventListener("offline", updStatus);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { flushDraft(); return; }
+  if (muatUlangBilaAman()) return;
+  if ("serviceWorker" in navigator) cekPembaruan();
   updStatus(); sync();
   if (screen === "done" && renderDate !== today()) route();    // hari berganti saat aplikasi terbuka
 });
@@ -1175,6 +1192,7 @@ function route() {
   let raw = (location.hash || "").replace(/^#\/?/, "");
   if (raw === "pedagang") { raw = "pelaku-usaha"; history.replaceState(null, "", "#pelaku-usaha"); } // tautan lama
   const h = raw === "pelaku-usaha" || raw === "pengunjung" || raw === "panduan" ? raw : "";
+  if (perluMuatUlang && h !== "panduan" && muatUlangBilaAman(true)) return;   // versi baru menunggu: pasang saat pindah layar
   const dariPanduan = ruteLalu === "panduan"; ruteLalu = h;
   if (h !== "panduan") asalPanduan = h;
   document.body.dataset.view = h || "home";
@@ -1247,7 +1265,9 @@ if (ingatAktif() && ingatBisa()) daftarIngat().catch(() => { });   // daftar ula
 /* ---------- Service worker & pembaruan ---------- */
 if ("serviceWorker" in navigator) {
   const hadController = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadController && updBtn) updBtn.hidden = false; });
+  // Versi baru aktif: muat ulang sendiri bila aman. Saat sedang mengetik, layar konfirmasi terbuka, atau data sedang dikirim,
+  // tunggu sampai pengguna pindah layar atau membuka aplikasi lagi (tombol "Versi baru, muat ulang" tetap tersedia).
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadController) { perluMuatUlang = true; muatUlangBilaAman(); } });
   navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.type === "outbox") reconcile(); });
   addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => { }));
 }
