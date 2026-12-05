@@ -1,5 +1,5 @@
 /**
- * Gebyar Semarak Merah Putih — server Google Apps Script (versi 5).
+ * Gebyar Semarak Merah Putih: server Google Apps Script (versi 5).
  *
  * MEMASANG / MEMPERBARUI (urutannya penting):
  *  1. Di spreadsheet: Ekstensi > Apps Script. Hapus semua kode lama, tempel SELURUH isi berkas ini, lalu Simpan.
@@ -578,8 +578,8 @@ function judulLembar_(sh, judul, sub) {
 function waUrl_(u) {
   var hp = normHp_(u.no_hp);
   if (!/^0\d{8,13}$/.test(hp)) return '';
-  var pesan = 'Halo Bapak/Ibu ' + (u.nama_pelaku || '') + ', mohon isi data usaha ' + (u.nama_usaha || '') +
-    ' untuk hari ini di aplikasi Gebyar Semarak Merah Putih: ' + APP_URL + '#pelaku-usaha . Terima kasih. (BPS Kabupaten Bengkulu Tengah)';
+  var pesan = 'Halo, Bapak/Ibu ' + (u.nama_pelaku || '') + '. Kami dari BPS Bengkulu Tengah mau mengingatkan, data usaha ' +
+    (u.nama_usaha || '') + ' untuk hari ini belum diisi. Bisa diisi lewat tautan ini ya: ' + APP_URL + '#pelaku-usaha\n\nCukup sebentar saja. Terima kasih banyak.';
   return 'https://wa.me/62' + hp.slice(1) + '?text=' + encodeURIComponent(pesan);
 }
 

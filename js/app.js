@@ -35,7 +35,7 @@ boot.done = true;
 const C = window.APP_CONFIG || {};
 const G = window.GSMP;
 if (!G) {
-  document.getElementById("view").innerHTML = '<p class="note" style="padding:16px">Aplikasi belum termuat lengkap. Sambungkan ke internet, lalu buka ulang aplikasi.</p>';
+  document.getElementById("view").innerHTML = '<p class="note" style="padding:16px">Aplikasi belum terbuka sempurna. Nyalakan internet, lalu tutup dan buka lagi aplikasinya.</p>';
   return;
 }
 if (!G.kodeUsaha) Object.assign(G, cadanganInti());
@@ -105,6 +105,8 @@ const P = {
   offline: '<path d="M12 20h.01"/><path d="M8.5 16.4a5 5 0 017 0"/><path d="M5 12.9a10 10 0 015.2-2.7"/><path d="M19 12.9a10 10 0 00-2-1.5"/><path d="M2 8.8a15 15 0 014.2-2.6"/><path d="M22 8.8A15 15 0 0010.7 5"/><path d="M2 2l20 20"/>',
   bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>',
   shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 014.8.9c0 1.7-2.4 2.2-2.4 3.6"/><path d="M12 17.2h.01"/>',
+  bell: '<path d="M6 9.5a6 6 0 0112 0c0 5 2 6.5 2 6.5H4s2-1.5 2-6.5z"/><path d="M10 19.5a2 2 0 004 0"/>',
   share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>'
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
@@ -125,34 +127,34 @@ const H_LAIN = "Contoh: Kota Jambi, Kabupaten Musi Rawas.";
 const S_IDENT = [
   { g: "Data usaha" },
   { k: "tanggal", l: "Tanggal", t: "readonly", auto: longDate },
-  { k: "nama_pelaku", l: "Nama pelaku usaha", t: "text", req: 1, h: "Dikodekan saat rilis; hanya untuk administrasi internal." },
+  { k: "nama_pelaku", l: "Nama pelaku usaha", t: "text", req: 1, h: "Nama tidak akan ditampilkan ke publik, hanya untuk catatan petugas." },
   { k: "nama_usaha", l: "Nama usaha", t: "text", req: 1 },
   { g: "Jenis usaha" },
   { k: "jenis_usaha", l: "Kelompok usaha", t: "radio", o: [KAT_PANGAN, KAT_LAIN], req: 1, stack: 1 },
   { k: "jenis_dijual", l: "Yang dijual", t: "checks", o: ["Makanan", "Minuman", "Rokok dan tembakau"], req: 1, stack: 1, h: "Boleh pilih lebih dari satu.", showIf: { k: "jenis_usaha", v: KAT_PANGAN } },
   { k: "jenis_barang_jasa", l: "Barang atau jasa?", t: "radio", o: ["Barang", "Jasa"], req: 1, showIf: { k: "jenis_usaha", v: KAT_LAIN } },
-  { k: "kegiatan_usaha", l: "Kegiatan usaha", t: "textarea", req: 1, h: "Jelaskan kegiatan usaha yang dilakukan." },
+  { k: "kegiatan_usaha", l: "Kegiatan usaha", t: "textarea", req: 1, h: "Ceritakan singkat. Contoh: jualan bakso dan es teh." },
   { g: "Asal pemilik usaha" },
   { k: "asal_kabupaten", l: "Kabupaten/Kota", t: "select", o: KAB, req: 1 },
   { k: "asal_kabupaten_lain", l: "Nama kabupaten/kota", t: "text", req: 1, h: H_LAIN, showIf: { k: "asal_kabupaten", v: LUAR } },
   { k: "asal_desa", l: "Desa/Kelurahan", t: "text", req: 1 },
   { g: "Kontak & domisili" },
   { k: "no_hp", l: "No. HP", t: "tel", req: 1, h: "Pakai nomor yang sama setiap kali mengisi. Boleh nomor anak atau keluarga." },
-  { k: "asal_domisili", l: "Asal domisili", t: "text", req: 1, h: "Wilayah tempat tinggal saat ini." },
-  { k: "lama_usaha", l: "Lama usaha (tahun)", t: "dec", min: 0, max: 100, req: 1, h: "Contoh: 2 atau 0,5 untuk enam bulan." }
+  { k: "asal_domisili", l: "Tempat tinggal sekarang", t: "text", req: 1, h: "Contoh: nama desa atau kelurahan tempat tinggal." },
+  { k: "lama_usaha", l: "Sudah berapa tahun usaha ini berjalan?", t: "dec", min: 0, max: 100, req: 1, h: "Contoh: 2. Kalau baru enam bulan, tulis 0,5." }
 ];
 const S_KAR = [
   { g: "Informasi umum" },
   { k: "tanggal", l: "Tanggal", t: "readonly", auto: longDate },
-  { k: "rencana_lama_usaha", l: "Rencana lama usaha di bazar (hari)", t: "int", min: 1, max: 60, req: 1 },
+  { k: "rencana_lama_usaha", l: "Rencana berjualan di bazar ini (berapa hari)", t: "int", min: 1, max: 60, req: 1 },
   { g: "Tenaga kerja" },
-  { k: "tk_dibayar", l: "Pekerja dibayar (orang)", t: "int", min: 0, max: 500, req: 1, half: 1 },
-  { k: "tk_tidak_dibayar", l: "Pekerja tidak dibayar (orang)", t: "int", min: 0, max: 500, req: 1, half: 1 },
+  { k: "tk_dibayar", l: "Pekerja yang digaji (orang)", t: "int", min: 0, max: 500, req: 1, half: 1 },
+  { k: "tk_tidak_dibayar", l: "Pekerja tidak digaji (orang)", t: "int", min: 0, max: 500, req: 1, half: 1 },
   { g: "Omzet & pendapatan" },
-  { k: "omzet_harian", l: "Omzet harian bazar UMKM (Rp/hari)", t: "money", req: 1, h: "Semua uang hasil penjualan hari ini, sebelum dikurangi biaya." },
-  { k: "pendapatan_harian", l: "Pendapatan per hari (Rp)", t: "money", req: 1, h: "Pendapatan bersih (keuntungan): omzet dikurangi modal dan biaya hari ini. Biasanya lebih kecil dari omzet." },
-  { k: "jumlah_transaksi", l: "Jumlah transaksi per hari", t: "int", min: 0, max: 100000, req: 1, h: "Berapa kali pembeli membayar hari ini." },
-  { g: "Pengeluaran per hari (Rp)" },
+  { k: "omzet_harian", l: "Omzet hari ini (Rp)", t: "money", req: 1, h: "Semua uang yang masuk dari penjualan hari ini, sebelum dikurangi biaya." },
+  { k: "pendapatan_harian", l: "Pendapatan bersih hari ini (Rp)", t: "money", req: 1, h: "Untung bersihnya, yaitu omzet dikurangi modal dan biaya hari ini. Biasanya lebih kecil dari omzet." },
+  { k: "jumlah_transaksi", l: "Jumlah transaksi hari ini", t: "int", min: 0, max: 100000, req: 1, h: "Berapa kali ada pembeli yang membayar hari ini." },
+  { g: "Pengeluaran hari ini (Rp)" },
   { sg: "a. Biaya tenaga kerja" },
   { k: "biaya_tenaga_kerja", l: "Upah pekerja yang dibayar", t: "money", req: 1 },
   { sg: "b. Biaya produksi" },
@@ -164,11 +166,11 @@ const S_KAR = [
   { k: "op_parkir", l: "Parkir", t: "money", half: 1 },
   { k: "op_kebersihan", l: "Kebersihan", t: "money", half: 1 },
   { k: "op_total", l: "Total biaya operasional (Rp)", t: "readonly", calc: ["op_sewa_lapak", "op_internet", "op_listrik", "op_parkir", "op_kebersihan"] },
-  { k: "pengeluaran_harian", l: "Total pengeluaran harian (a + b + c)", t: "readonly", calc: ["biaya_tenaga_kerja", "biaya_produksi", "op_total"] },
+  { k: "pengeluaran_harian", l: "Total pengeluaran hari ini (a + b + c)", t: "readonly", calc: ["biaya_tenaga_kerja", "biaya_produksi", "op_total"] },
   { g: "Lainnya" },
   { k: "metode_pembayaran", l: "Metode pembayaran", t: "checks", o: ["Tunai (cash)", "Transfer / QRIS / bank"], req: 1, h: "Boleh pilih lebih dari satu." },
   { k: "metode_pengumpulan", l: "Metode pengumpulan data", t: "radio", o: ["Pengisian mandiri", "Wawancara langsung"], req: 1, stack: 1,
-    h: "Pengisian mandiri: diisi sendiri oleh pelaku usaha atau keluarganya. Wawancara langsung: diisi petugas BPS sambil bertanya." }
+    h: "Pengisian mandiri: Anda atau keluarga mengisi sendiri. Wawancara langsung: petugas BPS yang mengisi sambil bertanya." }
 ];
 const S_PENG = [
   { g: "Data pengunjung" },
@@ -186,11 +188,11 @@ const S_PENG = [
   { k: "dom_desa", l: "Desa/Kelurahan", t: "text", req: 1 },
   { k: "pekerjaan", l: "Pekerjaan", t: "select", o: PEKERJAAN, req: 1 },
   { g: "Kunjungan" },
-  { k: "ukuran_rombongan", l: "Ukuran rombongan (orang)", t: "int", min: 1, max: 500, req: 1, half: 1 },
-  { k: "frekuensi_kunjungan", l: "Frekuensi kunjungan (kali)", t: "int", min: 1, max: 365, req: 1, half: 1 },
-  { k: "lama_jam", l: "Lama kunjungan (jam)", t: "int", min: 0, max: 24, req: 1, half: 1 },
-  { k: "lama_menit", l: "Lama kunjungan (menit)", t: "int", min: 0, max: 59, req: 1, half: 1 },
-  { g: "Pengeluaran selama di bazar (Rp)" },
+  { k: "ukuran_rombongan", l: "Datang bersama berapa orang? (termasuk Anda)", t: "int", min: 1, max: 500, req: 1, half: 1 },
+  { k: "frekuensi_kunjungan", l: "Sudah berapa kali datang ke bazar ini? (termasuk hari ini)", t: "int", min: 1, max: 365, req: 1, half: 1 },
+  { k: "lama_jam", l: "Lama di bazar (jam)", t: "int", min: 0, max: 24, req: 1, half: 1 },
+  { k: "lama_menit", l: "Lama di bazar (menit)", t: "int", min: 0, max: 59, req: 1, half: 1 },
+  { g: "Uang yang dibelanjakan di bazar hari ini (Rp)" },
   { k: "pg_makan_minum", l: "Makanan & minuman", t: "money", half: 1 },
   { k: "pg_belanja", l: "Belanja produk UMKM", t: "money", half: 1 },
   { k: "pg_transport", l: "Transportasi", t: "money", half: 1 },
@@ -198,10 +200,10 @@ const S_PENG = [
   { k: "pg_lainnya", l: "Lainnya", t: "money", half: 1 },
   { k: "pg_total", l: "Total pengeluaran (Rp)", t: "readonly", calc: ["pg_makan_minum", "pg_belanja", "pg_transport", "pg_parkir", "pg_lainnya"] },
   { g: "Penilaian" },
-  { k: "beli_produk_lokal", l: "Membeli produk UMKM lokal?", t: "radio", o: ["Ya", "Tidak"], req: 1 },
-  { k: "nilai_produk_lokal", l: "Nilai pembelian produk lokal (Rp)", t: "money", req: 1, minv: 1, showIf: { k: "beli_produk_lokal", v: "Ya" } },
+  { k: "beli_produk_lokal", l: "Apakah membeli produk UMKM lokal?", t: "radio", o: ["Ya", "Tidak"], req: 1 },
+  { k: "nilai_produk_lokal", l: "Total belanja produk lokal (Rp)", t: "money", req: 1, minv: 1, showIf: { k: "beli_produk_lokal", v: "Ya" } },
   { k: "kepuasan", l: "Kepuasan", t: "radio", o: ["Sangat puas", "Puas", "Kurang puas", "Tidak puas"], req: 1 },
-  { k: "tujuan", l: "Tujuan berkunjung", t: "checks", o: ["Menonton acara / hiburan", "Belanja / bazar UMKM / pasar murah", "Jalan-jalan", "Lainnya"], req: 1, stack: 1, h: "Boleh pilih lebih dari satu." }
+  { k: "tujuan", l: "Datang ke bazar untuk apa?", t: "checks", o: ["Menonton acara / hiburan", "Belanja / bazar UMKM / pasar murah", "Jalan-jalan", "Lainnya"], req: 1, stack: 1, h: "Boleh pilih lebih dari satu." }
 ];
 
 /* ---------- Terbilang: angka rupiah dalam kata, supaya kelebihan/kekurangan nol langsung terlihat ---------- */
@@ -264,7 +266,7 @@ function fieldHtml(f) {
   switch (f.t) {
     case "readonly": ctl = `<input ${nm} readonly tabindex="-1" value="${esc(f.auto ? f.auto() : "")}">` + (f.calc ? '<span class="tbl"></span>' : ""); break;
     case "textarea": ctl = `<textarea ${nm} rows="3" maxlength="500"${req}></textarea>`; break;
-    case "select": ctl = `<select ${nm}${req}><option value="">— pilih —</option>${f.o.map(o => `<option${o === f.def ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`; break;
+    case "select": ctl = `<select ${nm}${req}><option value="">Pilih</option>${f.o.map(o => `<option${o === f.def ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`; break;
     case "money": ctl = `<input ${nm} type="text" inputmode="numeric" autocomplete="off" placeholder="0" maxlength="18" data-kind="money"${req}><span class="tbl"></span>`; break;
     case "int": ctl = `<input ${nm} type="text" inputmode="numeric" autocomplete="off" maxlength="9" data-kind="int"${req}>`; break;
     case "dec": ctl = `<input ${nm} type="text" inputmode="decimal" autocomplete="off" maxlength="7" data-kind="dec"${req}>`; break;
@@ -491,8 +493,8 @@ async function getLoc(fast) {
   return a || geo({ enableHighAccuracy: false, timeout: fast ? 3000 : 8000, maximumAge: 600000 });
 }
 async function locHelp() {
-  try { const p = await navigator.permissions.query({ name: "geolocation" }); if (p.state === "denied") return "Izin lokasi ditolak. Aktifkan lewat ikon gembok di kolom alamat browser."; } catch (e) { /* abaikan */ }
-  return "Lokasi belum tersedia. Aktifkan GPS dan izinkan akses lokasi.";
+  try { const p = await navigator.permissions.query({ name: "geolocation" }); if (p.state === "denied") return "Izin lokasi belum diberikan. Ketuk ikon gembok di samping alamat web, lalu izinkan Lokasi."; } catch (e) { /* abaikan */ }
+  return "Lokasi belum didapat. Nyalakan GPS di HP, lalu izinkan aplikasi memakai lokasi.";
 }
 const locBox = () => `<div class="loc wait" id="locBox">${ic("pin")}<span id="locTxt">Mengambil lokasi otomatis…</span><button type="button" id="locRetry" hidden>Coba lagi</button></div>`;
 async function startLoc() {
@@ -525,7 +527,7 @@ function enqueue(type, a, data) {
   if (type === "pengunjung") rec.batas = !!C.BATAS_PENGUNJUNG_PER_HARI;
   const q = getQ(); q.push(rec);
   askPersist();
-  if (!setQ(q)) toast("Penyimpanan perangkat penuh atau dinonaktifkan. Jangan tutup aplikasi sebelum data terkirim.");
+  if (!setQ(q)) toast("Memori HP penuh, jadi data belum bisa disimpan di HP. Jangan tutup aplikasi sampai data terkirim.");
   // salinan di IndexedDB agar service worker dapat mengirimnya (Background Sync) walau aplikasi ditutup
   G.put(stripIdb(rec)).then(() => markQ(rec.id, { idb: true })).catch(() => { });
   sync(); regSync();
@@ -553,7 +555,7 @@ async function reconcile() {
 let syncing = false, retryT = null, failRounds = 0, syncFailed = false;
 async function sync(manual) {
   if (!C.APPS_SCRIPT_URL) { if (manual) toast("URL Apps Script belum diatur."); return; }
-  if (!navigator.onLine) { if (manual) toast("Perangkat sedang offline. Data akan terkirim saat tersambung."); return; }
+  if (!navigator.onLine) { if (manual) toast("HP sedang tidak ada sinyal. Data akan terkirim sendiri begitu ada sinyal."); return; }
   if (syncing) return;
   syncing = true; syncFailed = false; updStatus();
   let sent = 0, rejected = 0, dups = 0, held = 0, failed = false;
@@ -579,12 +581,12 @@ async function sync(manual) {
       }
     }
   } finally { syncing = false; syncFailed = failed; failRounds = failed ? failRounds + 1 : 0; updStatus(); armRetry(); }
-  if (dups) toast("Data hari ini sudah pernah tercatat untuk akun atau perangkat ini, jadi tidak dicatat dua kali.");
+  if (dups) toast("Data hari ini sudah pernah tercatat sebelumnya, jadi tidak dihitung dua kali.");
   if (manual) {
-    if (held) toast("Data usaha tersimpan aman di HP dan akan terkirim otomatis begitu server siap menerima.");
-    else if (failed) toast("Belum bisa terhubung ke server. Coba lagi saat sinyal lebih baik.");
-    else if (rejected) toast(`${sent} data terkirim, ${rejected} data ditolak server. Hubungi petugas BPS.`);
-    else toast(sent ? `${sent} data berhasil terkirim.` : "Tidak ada data yang menunggu.");
+    if (held) toast("Data usaha tersimpan aman di HP. Nanti terkirim sendiri, tidak perlu diisi ulang.");
+    else if (failed) toast("Belum bisa terhubung ke server. Coba lagi nanti saat sinyal lebih bagus.");
+    else if (rejected) toast(`${sent} data terkirim, tapi ${rejected} data ditolak server. Mohon kabari petugas BPS.`);
+    else toast(sent ? `${sent} data berhasil terkirim.` : "Semua data sudah terkirim.");
   }
 }
 function armRetry() {
@@ -609,10 +611,10 @@ function syncState() {
   const n = getQ().length;
   if (!C.APPS_SCRIPT_URL) return { cls: "", html: "Data tersimpan di perangkat ini" };
   if (!n) return { cls: "ok", html: ic("check") + " Data sudah terkirim ke server" };
-  if (!navigator.onLine) return { cls: "", html: ic("offline") + " Sedang offline. Data tersimpan di HP dan terkirim otomatis saat tersambung" };
+  if (!navigator.onLine) return { cls: "", html: ic("offline") + " Sedang offline. Data aman di HP dan terkirim sendiri begitu ada sinyal" };
   if (syncing) return { cls: "", html: '<span class="spin"></span> Mengirim ke server…' };
-  if (semuaDitahan()) return { cls: "", html: ic("check") + " Data tersimpan aman di HP dan terkirim otomatis nanti" };
-  return { cls: "", html: ic("warn") + " Menunggu sinyal. Dicoba lagi otomatis" };
+  if (semuaDitahan()) return { cls: "", html: ic("check") + " Data tersimpan aman di HP dan nanti terkirim sendiri" };
+  return { cls: "", html: ic("warn") + " Menunggu sinyal. Nanti dicoba kirim lagi" };
 }
 let lastN = 0, okUntil = 0, nbT = null;
 function updStatus() {
@@ -628,10 +630,10 @@ function updStatus() {
   if (lastN > 0 && n === 0 && on) { okUntil = Date.now() + 3300; clearTimeout(nbT); nbT = setTimeout(updStatus, 3400); }
   lastN = n;
   let st = "", msg = "", icon = "";
-  if (!on) { st = "off"; icon = ic("offline"); msg = n ? `Mode offline · ${n} data tersimpan di HP dan terkirim otomatis saat tersambung.` : "Mode offline · Anda tetap bisa mengisi dan menyimpan. Data terkirim saat ada sinyal."; }
+  if (!on) { st = "off"; icon = ic("offline"); msg = n ? `Mode offline · ${n} data aman di HP dan terkirim sendiri begitu ada sinyal.` : "Mode offline · Tetap bisa mengisi dan menyimpan. Data dikirim nanti saat ada sinyal."; }
   else if (syncing && n) { st = "sync"; icon = '<span class="spin"></span>'; msg = `Mengirim ${n} data ke server…`; }
-  else if (n && syncFailed && semuaDitahan()) { st = "sync"; icon = ic("check"); msg = `${n} data tersimpan aman di HP dan terkirim otomatis begitu server siap menerima.`; }
-  else if (n && syncFailed) { st = "warn"; icon = ic("warn"); msg = `Belum terhubung ke server · ${n} data menunggu dan dicoba lagi otomatis.`; }
+  else if (n && syncFailed && semuaDitahan()) { st = "sync"; icon = ic("check"); msg = `${n} data tersimpan aman di HP dan nanti terkirim sendiri.`; }
+  else if (n && syncFailed) { st = "warn"; icon = ic("warn"); msg = `Belum terhubung ke server · ${n} data menunggu dan akan dicoba kirim lagi.`; }
   else if (Date.now() < okUntil) { st = "ok"; icon = ic("check"); msg = "Semua data sudah terkirim ke server."; }
   const nb = $("#netbar");
   if (nb) {
@@ -671,7 +673,7 @@ const isKode = k => /^U-[0-9A-Z]{7}$/.test(String(k || ""));
 const aidOf = a => (a && (a.kode || a.email)) || "";
 const mKey = id => "gsmp_m_" + id;
 const getM = id => { const m = ls.get(mKey(id), null) || {}; return { identitas: !!m.identitas, kar: m.kar || {} }; };
-const setM = (id, m) => ls.set(mKey(id), m);
+const setM = (id, m) => { ls.set(mKey(id), m); statusIngat(); };
 const getList = () => { const l = ls.get("gsmp_usaha", []); return Array.isArray(l) ? l.filter(a => a && (isKode(a.kode) || isEmail(a.email))) : []; };
 const labelAkun = a => a ? (a.nama_usaha || a.email || a.no_hp || "Usaha") : "";
 let akun = null;   // usaha yang sedang dibuka
@@ -686,6 +688,7 @@ function simpanAkun(a, lamaId, aktifkan) {
     setM(id, { identitas: mo.identitas || mn.identitas, kar: Object.assign({}, mo.kar, mn.kar) });
   }
   if (aktifkan !== false) { akun = a; ls.set("gsmp_aktif", id); }
+  statusIngat();
   return a;
 }
 function bukaAkun(id) { akun = getList().find(a => aidOf(a) === id) || null; ls.set("gsmp_aktif", akun ? id : ""); return akun; }
@@ -725,6 +728,7 @@ let deferredInstall = null, screen = "", renderDate = today();
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredInstall = e; const b = $("#installBtn"); if (b) b.hidden = false; });
 const brand = sub => sub ? `<div class="who"><span>${esc(sub)}</span><button type="button" class="lnk" data-act="ganti">Ganti usaha</button></div>` : "";
 const back = () => `<button class="back" data-go="">${ic("go")} Beranda</button>`;
+const tombolPanduan = () => `<button type="button" class="lnk pandu" data-go="panduan">${ic("help")} Cara mengisi</button>`;
 function setView(html) {
   activeForm = null;
   view.classList.remove("enter");
@@ -751,11 +755,12 @@ function vHome() {
     <div class="pills"><span class="pill">${ic("bolt")} Bisa offline</span><span class="pill">${ic("pin")} Lokasi otomatis</span><span class="pill">${ic("shield")} Sekali sehari</span></div>
   </section>
   <div class="roles">
-    <button class="role" data-go="pelaku-usaha"><span class="tile">${ic("store")}</span><span><b>Pelaku usaha</b><small>Identitas dan karakteristik usaha</small></span><span class="go">${ic("go")}</span></button>
-    <button class="role" data-go="pengunjung"><span class="tile">${ic("users")}</span><span><b>Pengunjung</b><small>Form pengunjung bazar</small></span><span class="go">${ic("go")}</span></button>
+    <button class="role" data-go="pelaku-usaha"><span class="tile">${ic("store")}</span><span><b>Pelaku usaha</b><small>Untuk pemilik usaha atau stan di bazar</small></span><span class="go">${ic("go")}</span></button>
+    <button class="role" data-go="pengunjung"><span class="tile">${ic("users")}</span><span><b>Pengunjung</b><small>Untuk yang datang ke bazar</small></span><span class="go">${ic("go")}</span></button>
   </div>
+  <button class="btn sec pandu-btn" data-go="panduan">${ic("help")} Cara mengisi (panduan)</button>
   <button class="btn sec inst" id="installBtn" ${deferredInstall ? "" : "hidden"}>${ic("dl")} Pasang aplikasi di perangkat</button>
-  <p class="note">Bisa dipakai tanpa sinyal. Data tersimpan di perangkat dan terkirim otomatis saat tersambung.</p>`);
+  <p class="note">Bisa dipakai walau tidak ada sinyal. Data disimpan dulu di HP, lalu terkirim sendiri saat ada sinyal.</p>`);
   const ib = $("#installBtn");
   ib.onclick = async () => { if (deferredInstall) { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; ib.hidden = true; } };
   if (!deferredInstall && /iphone|ipad/i.test(navigator.userAgent) && !navigator.standalone) {
@@ -790,17 +795,17 @@ function confirmSheet(cfg) {
 
 /* ---------- Form: kerangka bersama ---------- */
 function formShell(title, sub, schema, onSubmit, o = {}) {
-  screen = "form";
+  screen = "form"; ulangForm = o.again || null;
   const steps = o.step ? `<div class="steps">${[1, 2].map(n => `<i class="${n <= o.step ? "on" : ""}"></i>`).join("")}</div><p class="stepl">Langkah ${o.step} dari 2</p>` : "";
   setView(`${back()}${o.who ? brand(o.who) : ""}
-  <div class="ph"><h1>${esc(title)}</h1><p>${esc(sub)}</p></div>${steps}${o.pre || ""}${locBox()}<div id="draftSlot"></div>
+  <div class="ph"><h1>${esc(title)}</h1><p>${esc(sub)}</p>${tombolPanduan()}</div>${steps}${o.pre || ""}${locBox()}<div id="draftSlot"></div>
   <form id="ff" novalidate autocomplete="off">${renderFields(schema)}<div class="err" id="fe" role="alert"></div></form>
-  <p class="hint">Kolom bertanda * wajib diisi.</p>
+  <p class="hint">Yang bertanda * harus diisi.</p>
   <div class="bar"><div class="bar-in"><div class="meter" id="meter"><span id="mtxt"></span><i class="trk"><b></b></i></div><button class="btn" id="sb" form="ff">${esc(o.btn || "Simpan")}</button></div></div>`);
   const form = $("#ff"), btn = $("#sb");
   activeForm = { form, id: o.draft, touched: false };
   if (o.draft && loadDraft(form, o.draft)) {
-    $("#draftSlot").innerHTML = '<div class="draftbar"><span>Draf terakhir dipulihkan.</span><button type="button" id="draftReset">Mulai dari awal</button></div>';
+    $("#draftSlot").innerHTML = '<div class="draftbar"><span>Isian yang tadi sudah dikembalikan.</span><button type="button" id="draftReset">Mulai dari awal</button></div>';
     $("#draftReset").onclick = () => { clearDraft(o.draft); if (o.again) o.again(); };
   } else if (o.prefill) {
     Object.keys(o.prefill).forEach(k => { const el = form.elements[k]; if (el && !el.readOnly && o.prefill[k]) el.value = o.prefill[k]; });
@@ -855,12 +860,12 @@ function vMasuk(pesan) {
   const drafs = dd.map(d => `<button type="button" class="role akun" data-act="daftar" data-hp="${esc(d.hp)}"><span class="tile">${ic("store")}</span><span><b>${esc(d.nama || "Usaha baru")}</b><small>${esc(d.hp)} · pendaftaran belum selesai</small></span><span class="go">${ic("go")}</span></button>`).join("");
   const ada = list.length || dd.length;
   setView(`${back()}
-  <div class="ph"><h1>Pelaku usaha</h1><p>${list.length ? "Ketuk nama usaha untuk mengisi data hari ini, atau masukkan nomor HP untuk usaha lain." : dd.length ? "Ketuk untuk melanjutkan pendaftaran, atau masukkan nomor HP untuk usaha lain." : "Masukkan nomor HP. Cukup sekali di HP ini: hari berikutnya aplikasi langsung membuka form harian."}</p></div>
+  <div class="ph"><h1>Pelaku usaha</h1><p>${list.length ? "Ketuk nama usaha untuk mengisi data hari ini. Untuk usaha lain, masukkan nomor HP di bawah." : dd.length ? "Ketuk untuk melanjutkan pendaftaran. Untuk usaha lain, masukkan nomor HP di bawah." : "Masukkan nomor HP Anda. Cukup sekali saja, besok aplikasi langsung membuka form harian."}</p>${tombolPanduan()}</div>
   ${dd.length ? `<h2 class="lbl">Lanjutkan pendaftaran</h2><div class="roles akuns" id="drafDaftar">${drafs}</div>` : ""}
   ${list.length ? `<h2 class="lbl">Usaha di HP ini</h2><div class="roles akuns" id="usahaHp">${items}</div>` : ""}
   ${ada ? `<h2 class="lbl">Usaha lain</h2>` : ""}
   <form id="mf" class="grp" novalidate autocomplete="off">
-    <label class="f" data-f="hp">Nomor HP pelaku usaha<span class="h">Nomor yang dipakai saat mendaftar. Boleh nomor anak atau keluarga.</span><input name="hp" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="08xxxxxxxxxx"><span class="em" role="alert"></span></label>
+    <label class="f" data-f="hp">Nomor HP pelaku usaha<span class="h">Nomor yang dipakai waktu mendaftar. Boleh nomor anak atau keluarga.</span><input name="hp" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="08xxxxxxxxxx"><span class="em" role="alert"></span></label>
     ${pesan ? `<div class="err" role="alert">${esc(pesan)}</div>` : ""}
     <button class="btn" id="mfb" style="margin-bottom:14px">Lanjut</button>
   </form>`);
@@ -892,9 +897,9 @@ function vPilih(hp, lokal, server, st) {
   if (!calon.length && (st === "ok" || st === "lama" || st === "lokal")) return vIdentitas(hp);   // nomor baru: langsung daftar
   screen = "pilih";
   const info = {
-    ok: calon.length === 1 ? "Usaha ini terdaftar dengan nomor tersebut. Ketuk untuk melanjutkan." : "Beberapa usaha terdaftar dengan nomor tersebut. Pilih usaha Anda.",
-    gagal: "Belum bisa memeriksa ke server (sinyal lemah?). Coba lagi. Bila usaha belum pernah didaftarkan, boleh langsung daftar.",
-    offline: "Sedang offline. Bila usaha ini sudah pernah didaftarkan dari HP lain, sebaiknya tunggu sinyal lalu coba lagi agar tidak terdaftar dua kali.",
+    ok: calon.length === 1 ? "Usaha Anda sudah terdaftar dengan nomor ini. Ketuk namanya untuk lanjut." : "Ada beberapa usaha dengan nomor ini. Ketuk usaha Anda.",
+    gagal: "Belum bisa memeriksa ke server, mungkin sinyalnya lemah. Coba lagi sebentar. Kalau usaha ini belum pernah didaftarkan, langsung daftar saja.",
+    offline: "Sedang tidak ada sinyal. Kalau usaha ini sudah pernah didaftarkan dari HP lain, tunggu ada sinyal dulu lalu coba lagi, supaya tidak terdaftar dua kali.",
     lama: "", lokal: ""
   }[st];
   setView(`${back()}<div class="who"><span>Nomor ${esc(hp)}</span><button type="button" class="lnk" data-act="ganti">Ganti nomor</button></div>
@@ -947,7 +952,7 @@ function vMerchant() {
 function vIdentitas(hp) {
   const lama = akun && !getM(aidOf(akun)).identitas ? akun : null;   // usaha di HP ini yang belum mengisi identitas (mis. akun Gmail lama)
   const did = "ident:" + (lama ? aidOf(lama) : "hp:" + G.normHp(hp || ""));
-  formShell("Identitas usaha", "Diisi satu kali saja, pada hari pertama.", S_IDENT, data => {
+  formShell("Identitas usaha", "Cukup diisi sekali, hanya di hari pertama.", S_IDENT, data => {
     // satu kolom rincian: makanan/minuman/rokok atau barang/jasa
     data.jenis_usaha_rinci = data.jenis_dijual || data.jenis_barang_jasa || "";
     delete data.jenis_dijual; delete data.jenis_barang_jasa;
@@ -964,7 +969,7 @@ function vIdentitas(hp) {
 function vKarakteristik(first) {
   const a = akun;
   const rupiah = n => "Rp " + fmtRp(n);
-  formShell("Karakteristik usaha", (first ? "Identitas tersimpan. " : "") + "Diisi satu kali setiap hari.", S_KAR, data => {
+  formShell("Karakteristik usaha", (first ? "Identitas sudah tersimpan. " : "") + "Isi sekali setiap hari, paling pas menjelang tutup.", S_KAR, data => {
     const cur = akun || a;
     const rec = enqueue("karakteristik", cur, data);
     if (!rec) return false;
@@ -974,17 +979,17 @@ function vKarakteristik(first) {
     who: labelAkun(a), draft: "kar:" + aidOf(a) + ":" + today(), again: () => vKarakteristik(first),
     confirm: d => {
       const warns = [];
-      if (d.pendapatan_harian > d.omzet_harian) warns.push("Pendapatan lebih besar dari omzet. Pendapatan adalah omzet dikurangi biaya, jadi biasanya lebih kecil. Periksa lagi.");
-      if (d.pengeluaran_harian > d.omzet_harian) warns.push("Pengeluaran lebih besar dari omzet hari ini.");
+      if (d.pendapatan_harian > d.omzet_harian) warns.push("Pendapatan lebih besar dari omzet. Biasanya pendapatan lebih kecil, karena omzet masih dikurangi biaya. Coba cek lagi.");
+      if (d.pengeluaran_harian > d.omzet_harian) warns.push("Pengeluaran hari ini lebih besar dari omzet. Kalau memang sedang rugi, tidak apa-apa.");
       [["omzet_harian", "Omzet"], ["pendapatan_harian", "Pendapatan"], ["pengeluaran_harian", "Pengeluaran"]].forEach(x => {
-        if (d[x[0]] > 20000000) warns.push(x[1] + " di atas Rp 20 juta per hari. Periksa jumlah nolnya.");
+        if (d[x[0]] > 20000000) warns.push(x[1] + " di atas Rp 20 juta sehari. Coba cek lagi jumlah nolnya.");
       });
-      if (d.jumlah_transaksi > 2000) warns.push("Lebih dari 2.000 transaksi per hari. Periksa lagi.");
-      if (d.omzet_harian === 0 && d.jumlah_transaksi > 0) warns.push("Omzet Rp 0 tetapi ada transaksi.");
-      if (d.omzet_harian > 0 && d.jumlah_transaksi === 0) warns.push("Ada omzet tetapi jumlah transaksi 0.");
-      return { title: "Simpan data hari ini?", sub: "Periksa angka dan kata-katanya. Setelah disimpan, isian tidak dapat diubah dari aplikasi.", ok: "Ya, simpan", warns,
-        rows: [["Omzet harian", rupiah(d.omzet_harian), kataRp(d.omzet_harian)], ["Pendapatan", rupiah(d.pendapatan_harian), kataRp(d.pendapatan_harian)],
-          ["Jumlah transaksi", d.jumlah_transaksi + " transaksi"], ["Pekerja", d.tk_dibayar + " dibayar, " + d.tk_tidak_dibayar + " tidak dibayar"],
+      if (d.jumlah_transaksi > 2000) warns.push("Lebih dari 2.000 transaksi dalam sehari. Benar begitu?");
+      if (d.omzet_harian === 0 && d.jumlah_transaksi > 0) warns.push("Omzet Rp 0, tapi ada transaksi. Coba cek lagi.");
+      if (d.omzet_harian > 0 && d.jumlah_transaksi === 0) warns.push("Ada omzet, tapi jumlah transaksinya 0. Coba cek lagi.");
+      return { title: "Simpan data hari ini?", sub: "Cek dulu angka dan tulisannya. Setelah disimpan, data tidak bisa diubah lagi dari aplikasi.", ok: "Ya, simpan", warns,
+        rows: [["Omzet hari ini", rupiah(d.omzet_harian), kataRp(d.omzet_harian)], ["Pendapatan", rupiah(d.pendapatan_harian), kataRp(d.pendapatan_harian)],
+          ["Jumlah transaksi", d.jumlah_transaksi + " transaksi"], ["Pekerja", d.tk_dibayar + " digaji, " + d.tk_tidak_dibayar + " tidak digaji"],
           ["Total pengeluaran", rupiah(d.pengeluaran_harian), kataRp(d.pengeluaran_harian)]] };
     }
   }, first ? { step: 2 } : {}));
@@ -1002,7 +1007,7 @@ function qrSvg(text) {
 function qrPanel() {
   const url = appUrl(), svg = qrSvg(url);
   const share = navigator.share ? `<button type="button" class="mini" data-act="share">Bagikan</button>` : "";
-  return `<div class="qrp" id="qrp">${svg ? `<div class="q" id="qrq" title="Ketuk untuk memperbesar">${svg}</div>` : ""}<div><b>QR Code form pengunjung</b><p>Pindai dengan kamera HP untuk membuka form ini.</p><small>${esc(url)}</small><div class="qa"><button type="button" class="mini" data-act="copy">Salin tautan</button>${share}</div></div></div>`;
+  return `<div class="qrp" id="qrp">${svg ? `<div class="q" id="qrq" title="Ketuk untuk memperbesar">${svg}</div>` : ""}<div><b>QR Code form pengunjung</b><p>Arahkan kamera HP ke kode ini untuk membuka form pengunjung.</p><small>${esc(url)}</small><div class="qa"><button type="button" class="mini" data-act="copy">Salin tautan</button>${share}</div></div></div>`;
 }
 function bindQr() { const q = $("#qrq"); if (q) q.onclick = () => $("#qrp").classList.toggle("big"); }
 async function copyText(t) {
@@ -1017,7 +1022,7 @@ function vPengunjung() {
     setView(`${back()}<div class="ph"><h1>Form pengunjung</h1></div>${qrPanel()}${doneHtml("pengunjung", true)}`);
     bindQr(); updStatus(); return;
   }
-  formShell("Form pengunjung", C.BATAS_PENGUNJUNG_PER_HARI ? "Diisi satu kali per hari." : "Isi sesuai jawaban pengunjung.", S_PENG, data => {
+  formShell("Form pengunjung", C.BATAS_PENGUNJUNG_PER_HARI ? "Cukup diisi sekali sehari." : "Isi sesuai jawaban pengunjung.", S_PENG, data => {
     data.dom_kecamatan = data.kec_bt || data.kec_kota || data.kec_lain || "";
     delete data.kec_bt; delete data.kec_kota; delete data.kec_lain;
     const rec = enqueue("pengunjung", null, data);
@@ -1025,13 +1030,13 @@ function vPengunjung() {
     const v = ls.get("gsmp_vis", {}); v[rec.date] = 1; ls.set("gsmp_vis", v);
     vDone("pengunjung");
   }, { pre: qrPanel(), draft: "peng:" + today(), again: vPengunjung,
-    check: d => ((Number(d.lama_jam) || 0) * 60 + (Number(d.lama_menit) || 0)) > 0 ? [] : [{ k: "lama_menit", l: "Lama kunjungan", msg: "tidak boleh 0 jam 0 menit" }],
+    check: d => ((Number(d.lama_jam) || 0) * 60 + (Number(d.lama_menit) || 0)) > 0 ? [] : [{ k: "lama_menit", l: "Lama di bazar", msg: "belum diisi, tidak boleh 0 jam 0 menit" }],
     // konfirmasi hanya bila angkanya janggal (kemungkinan salah ketik nol)
     confirm: d => {
       const warns = [];
-      if (d.pg_total > 5000000) warns.push("Total pengeluaran di atas Rp 5 juta. Periksa jumlah nolnya.");
-      if (d.nilai_produk_lokal > 5000000) warns.push("Pembelian produk lokal di atas Rp 5 juta. Periksa jumlah nolnya.");
-      if (d.nilai_produk_lokal > d.pg_total) warns.push("Pembelian produk lokal lebih besar dari total pengeluaran.");
+      if (d.pg_total > 5000000) warns.push("Total pengeluaran di atas Rp 5 juta. Coba cek lagi jumlah nolnya.");
+      if (d.nilai_produk_lokal > 5000000) warns.push("Belanja produk lokal di atas Rp 5 juta. Coba cek lagi jumlah nolnya.");
+      if (d.nilai_produk_lokal > d.pg_total) warns.push("Belanja produk lokal lebih besar dari total pengeluaran. Coba cek lagi.");
       if (!warns.length) return null;
       return { title: "Periksa angka pengeluaran", sub: "Pastikan jumlah nolnya benar sebelum disimpan.", ok: "Sudah benar, simpan", warns,
         rows: [["Total pengeluaran", "Rp " + fmtRp(d.pg_total), kataRp(d.pg_total)]].concat(d.nilai_produk_lokal ? [["Produk lokal", "Rp " + fmtRp(d.nilai_produk_lokal), kataRp(d.nilai_produk_lokal)]] : []) };
@@ -1050,8 +1055,9 @@ function doneHtml(role, already) {
   const s = syncState();
   return `<div class="done">${already ? "" : confettiHtml()}<div class="ring${already ? " lock" : ""}"><div class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div></div>
   <h2>${already ? "Sudah mengisi hari ini" : "Terima kasih"}</h2>
-  <p>${already ? "Form hanya dapat diisi sekali dalam sehari. " : "Data Anda tersimpan. "}${role === "pelaku" ? "Silakan kembali besok untuk mengisi karakteristik usaha harian." : (already ? "" : "Selamat menikmati Gebyar Semarak Merah Putih.")}</p>
+  <p>${already ? "Form ini cukup diisi sekali sehari. " : "Data Anda sudah tersimpan. "}${role === "pelaku" ? "Sampai jumpa besok, jangan lupa isi lagi ya." : (already ? "" : "Selamat menikmati Gebyar Semarak Merah Putih.")}</p>
   <div class="syncline ${s.cls}" id="syncNote">${s.html}</div>
+  ${role === "pelaku" && !already ? kartuIngat() : ""}
   ${again ? '<button class="btn" data-go="pengunjung">Isi untuk pengunjung berikutnya</button>' : ""}
   ${role === "pelaku" ? '<button class="btn sec" data-act="ganti">Isi untuk usaha lain</button>' : ""}
   <button class="btn sec" data-go="">Kembali ke beranda</button></div>`;
@@ -1062,17 +1068,125 @@ function vDone(role, already) {
   if (!already) { buzz(30); updStatus(); }
 }
 
+/* ---------- Panduan pengisian ---------- */
+let asalPanduan = "";   // layar sebelum panduan dibuka, untuk tombol Kembali
+let ulangForm = null, kembaliForm = null, ruteLalu = "";   // form yang sedang terbuka: dibuka lagi (dengan drafnya) sepulang dari panduan
+const PANDUAN = [
+  { id: "mulai", untuk: "pelaku", j: "Pelaku usaha: hari pertama", isi: `<ol>
+    <li>Ketuk <b>Pelaku usaha</b> di halaman depan.</li>
+    <li>Ketik nomor HP Anda, lalu ketuk <b>Lanjut</b>. Boleh pakai nomor anak atau keluarga, asal nomornya tetap sama setiap hari.</li>
+    <li>Isi <b>data usaha</b>: nama, jenis usaha, asal, dan lainnya. Ini cukup sekali saja.</li>
+    <li>Setelah itu isi <b>data hari ini</b>, lalu ketuk <b>Simpan</b>. Selesai.</li></ol>` },
+  { id: "harian", untuk: "pelaku", j: "Hari-hari berikutnya", isi: `<ul>
+    <li>Buka aplikasi seperti biasa. Form data hari ini langsung muncul, tidak perlu ketik nomor HP lagi.</li>
+    <li>Isi <b>sekali sehari</b>. Paling pas menjelang tutup, supaya angka jualan hari itu sudah lengkap.</li>
+    <li>Kalau sudah mengisi, muncul tulisan <b>Sudah mengisi hari ini</b>. Besok bisa isi lagi.</li></ul>` },
+  { id: "arti", untuk: "pelaku", j: "Arti setiap isian data harian", isi: `<dl>
+    <dt>Omzet hari ini</dt><dd>Semua uang yang masuk dari penjualan hari ini, belum dikurangi apa pun. Contoh: laku 50 mangkuk bakso seharga Rp 15.000, omzetnya Rp 750.000.</dd>
+    <dt>Pendapatan bersih</dt><dd>Untungnya saja, yaitu omzet dikurangi modal dan biaya hari ini. Contoh: omzet Rp 750.000, belanja bahan Rp 300.000, upah Rp 100.000, sewa Rp 50.000. Pendapatan bersihnya Rp 300.000.</dd>
+    <dt>Jumlah transaksi</dt><dd>Berapa kali ada pembeli yang membayar. Satu orang beli 3 porsi lalu bayar sekali, dihitung 1.</dd>
+    <dt>Pekerja yang digaji</dt><dd>Orang yang membantu jualan hari ini dan mendapat upah.</dd>
+    <dt>Pekerja tidak digaji</dt><dd>Orang yang ikut membantu tanpa upah, misalnya anggota keluarga.</dd>
+    <dt>Upah pekerja</dt><dd>Uang yang dibayarkan ke pekerja untuk hari ini. Kalau tidak ada, tulis 0.</dd>
+    <dt>Bahan baku</dt><dd>Belanja bahan untuk dagangan hari ini, misalnya daging, tepung, minyak, atau gelas plastik. Kalau tidak ada, tulis 0.</dd>
+    <dt>Biaya operasional</dt><dd>Sewa lapak, pulsa atau internet, listrik, parkir, dan kebersihan untuk hari ini. Yang tidak ada biarkan kosong.</dd>
+    <dt>Rencana berjualan di bazar</dt><dd>Berapa hari Anda berencana ikut bazar ini, dari awal sampai selesai.</dd>
+    <dt>Metode pengumpulan data</dt><dd>Pilih <b>Pengisian mandiri</b> kalau Anda isi sendiri. Pilih <b>Wawancara langsung</b> kalau petugas BPS yang mengisikan.</dd></dl>` },
+  { id: "cek", untuk: "pelaku", j: "Cek angka sebelum menyimpan", isi: `<ul>
+    <li>Di bawah setiap isian rupiah muncul tulisan angkanya, misalnya <i>Dua juta lima ratus ribu rupiah</i>. Baca sekali supaya jumlah nolnya pas.</li>
+    <li>Sebelum tersimpan, muncul ringkasan. Kalau ada yang keliru, ketuk <b>Periksa lagi</b>.</li>
+    <li>Data yang sudah disimpan tidak bisa diubah dari aplikasi. Kalau terlanjur salah, kabari petugas BPS.</li></ul>` },
+  { id: "ganti", untuk: "pelaku", j: "Ganti HP, atau satu HP untuk beberapa usaha", isi: `<ul>
+    <li><b>HP baru atau aplikasi terhapus:</b> buka aplikasi, lalu ketik nomor HP yang sama. Usaha Anda akan ditemukan, jadi tidak perlu isi data usaha lagi. Langkah ini butuh sinyal.</li>
+    <li><b>Satu HP untuk beberapa usaha</b> (misalnya HP anak atau HP petugas): ketuk <b>Ganti usaha</b> di bagian atas form, lalu pilih usahanya atau ketik nomor HP usaha lain.</li></ul>` },
+  { id: "pengunjung", untuk: "pengunjung", j: "Untuk pengunjung", isi: `<ul>
+    <li>Ketuk <b>Pengunjung</b> di halaman depan, atau arahkan kamera HP ke kode QR di lokasi bazar.</li>
+    <li>Nama boleh dikosongkan.</li>
+    <li><b>Datang bersama berapa orang:</b> hitung semua, termasuk Anda. Kalau datang sendiri, isi 1.</li>
+    <li><b>Sudah berapa kali datang:</b> hitung bersama hari ini. Kalau baru pertama kali, isi 1.</li>
+    <li><b>Uang yang dibelanjakan:</b> perkiraan uang yang Anda keluarkan di bazar hari ini, misalnya untuk makan, belanja, ongkos, dan parkir.</li>
+    <li>Form pengunjung cukup diisi sekali sehari.</li></ul>` },
+  { id: "sinyal", untuk: "", j: "Kalau tidak ada sinyal", isi: `<ul>
+    <li>Tetap isi dan simpan seperti biasa. Data disimpan dulu di HP.</li>
+    <li>Begitu ada sinyal, data terkirim sendiri. Tidak perlu isi ulang.</li>
+    <li>Kalau di pojok kanan atas ada tombol <b>belum terkirim</b>, ketuk tombol itu saat ada sinyal untuk mengirim sekarang.</li>
+    <li>Jangan hapus data browser atau hapus aplikasi sebelum semua data terkirim.</li></ul>` },
+  { id: "ingat", untuk: "pelaku", j: "Pengingat harian", isi: `<ul>
+    <li>Setelah menyimpan data, aplikasi bisa menawarkan pengingat. Ketuk <b>Nyalakan pengingat</b>, lalu pilih <b>Izinkan</b>.</li>
+    <li>Kalau data hari itu belum diisi, HP akan memunculkan pemberitahuan. Jamnya diatur sendiri oleh HP, jadi bisa berbeda-beda.</li>
+    <li>Pengingat ini hanya bisa di HP Android yang aplikasinya sudah dipasang di layar utama. Di iPhone belum bisa.</li></ul>` },
+  { id: "bantuan", untuk: "", j: "Butuh bantuan?", isi: `<p>Tanya saja petugas BPS di lokasi bazar. Petugas juga bisa membantu mengisikan.</p>` }
+];
+function vPanduan() {
+  screen = "panduan";
+  const buka = asalPanduan === "pengunjung" ? "pengunjung" : asalPanduan === "pelaku-usaha" ? (akun ? "arti" : "mulai") : "";
+  setView(`<button class="back" data-go="${esc(asalPanduan)}">${ic("go")} ${asalPanduan ? "Kembali" : "Beranda"}</button>
+  <div class="ph"><h1>Cara mengisi</h1><p>Ketuk judul di bawah untuk membaca penjelasannya.</p></div>
+  <div class="pand">${PANDUAN.map(b => `<details id="p-${b.id}"${b.id === buka ? " open" : ""}><summary>${esc(b.j)}</summary><div class="pi">${b.isi}</div></details>`).join("")}</div>
+  <button class="btn sec" data-go="${esc(asalPanduan)}" style="margin-top:16px">${asalPanduan ? "Kembali mengisi" : "Kembali ke beranda"}</button>`);
+}
+
+/* ---------- Pengingat harian (notifikasi) ----------
+   Halaman menyimpan ringkasan status ke cache "gsmp-status"; service worker membacanya saat Chrome menjalankan
+   Periodic Background Sync, lalu memunculkan pemberitahuan bila ada usaha yang belum mengisi hari ini.
+   Hanya untuk aplikasi yang sudah dipasang di Android (Chrome); waktunya ditentukan browser. */
+const ingatBisa = () => "serviceWorker" in navigator && "Notification" in window && "caches" in window &&
+  typeof ServiceWorkerRegistration !== "undefined" && "periodicSync" in ServiceWorkerRegistration.prototype;
+const ingatAktif = () => ls.get("gsmp_ingat", 0) === 1 && "Notification" in window && Notification.permission === "granted";
+function statusIngat() {
+  try {
+    if (!("caches" in window)) return;
+    const usaha = getList().map(a => Object.keys(getM(aidOf(a)).kar).sort().pop() || "");
+    const st = { ingat: ingatAktif(), usaha, t: Date.now() };
+    caches.open("gsmp-status").then(async c => {
+      const lama = await c.match("status").then(r => r ? r.json() : null).catch(() => null);
+      if (lama && lama.diingatkan) st.diingatkan = lama.diingatkan;   // jangan sampai diingatkan dua kali sehari
+      await c.put("status", new Response(JSON.stringify(st), { headers: { "Content-Type": "application/json" } }));
+    }).catch(() => { });
+  } catch (e) { /* abaikan */ }
+}
+async function daftarIngat() {
+  const r = await navigator.serviceWorker.ready;
+  await r.periodicSync.register("gsmp-ingat", { minInterval: 12 * 3600 * 1000 });
+}
+async function nyalakanIngat() {
+  let izin = Notification.permission;
+  if (izin !== "granted") { try { izin = await Notification.requestPermission(); } catch (e) { izin = "denied"; } }
+  if (izin !== "granted") {
+    ls.set("gsmp_ingat_tunda", Date.now() + 7 * 864e5);
+    toast("Pengingat tidak dinyalakan karena izin pemberitahuan tidak diberikan.");
+    return false;
+  }
+  ls.set("gsmp_ingat", 1); statusIngat();
+  try { await daftarIngat(); toast("Pengingat sudah menyala. HP akan mengingatkan kalau data hari itu belum diisi."); }
+  catch (e) { toast("Pengingat menyala setelah aplikasi dipasang di layar utama. Ketuk \"Pasang aplikasi\" di halaman depan."); }
+  return true;
+}
+function kartuIngat() {
+  if (!ingatBisa() || ls.get("gsmp_ingat", 0) === 1 && Notification.permission === "granted") return "";
+  if (Notification.permission === "denied" || Date.now() < ls.get("gsmp_ingat_tunda", 0)) return "";
+  return `<div class="ingat" id="ingat"><span class="tile">${ic("bell")}</span><div><b>Mau diingatkan setiap hari?</b><p>HP akan memberi tahu kalau data hari itu belum diisi.</p>
+  <div class="qa"><button type="button" class="btn" data-act="ingat-ya">Nyalakan pengingat</button><button type="button" class="btn sec" data-act="ingat-nanti">Nanti saja</button></div></div></div>`;
+}
+
 /* ---------- Router ---------- */
 let routeToken = 0;
 function route() {
   let raw = (location.hash || "").replace(/^#\/?/, "");
   if (raw === "pedagang") { raw = "pelaku-usaha"; history.replaceState(null, "", "#pelaku-usaha"); } // tautan lama
-  const h = raw === "pelaku-usaha" || raw === "pengunjung" ? raw : "";
+  const h = raw === "pelaku-usaha" || raw === "pengunjung" || raw === "panduan" ? raw : "";
+  const dariPanduan = ruteLalu === "panduan"; ruteLalu = h;
+  if (h !== "panduan") asalPanduan = h;
   document.body.dataset.view = h || "home";
   const token = ++routeToken;
   window.scrollTo(0, 0);
+  if (h !== "panduan") {
+    const f = kembaliForm; kembaliForm = null;
+    if (f && dariPanduan && f.h === h) return f.fn();   // kembali ke form yang sama, isian dipulihkan dari draf
+  }
   if (h === "pelaku-usaha") return enterMerchant(token);
   if (h === "pengunjung") return vPengunjung();
+  if (h === "panduan") return vPanduan();
   vHome();
 }
 document.addEventListener("click", async e => {
@@ -1090,10 +1204,14 @@ document.addEventListener("click", async e => {
   }
   const dl = e.target.closest("[data-act=daftar]");
   if (dl) { ++routeToken; tutupAkun(); vIdentitas(dl.dataset.hp); return; }   // lanjutkan pendaftaran yang terputus
-  if (e.target.closest("[data-act=copy]")) { toast(await copyText(appUrl()) ? "Tautan form pengunjung disalin." : "Tidak bisa menyalin. Salin tautan secara manual."); return; }
+  if (e.target.closest("[data-act=copy]")) { toast(await copyText(appUrl()) ? "Tautan form pengunjung disalin." : "Tautan tidak bisa disalin otomatis. Silakan salin dari tulisan di bawah kode QR."); return; }
   if (e.target.closest("[data-act=share]")) { try { await navigator.share({ title: "Gebyar Semarak Merah Putih", text: "Isi form pengunjung bazar", url: appUrl() }); } catch (err) { /* dibatalkan */ } return; }
+  if (e.target.closest("[data-act=ingat-ya]")) { const k = $("#ingat"); if (k) k.remove(); nyalakanIngat(); return; }
+  if (e.target.closest("[data-act=ingat-nanti]")) { ls.set("gsmp_ingat_tunda", Date.now() + 3 * 864e5); const k = $("#ingat"); if (k) k.remove(); return; }
   const b = e.target.closest("[data-go]");
   if (!b) return;
+  flushDraft();   // isian yang belum disimpan tetap ada saat kembali dari panduan
+  if (b.dataset.go === "panduan") kembaliForm = screen === "form" && ulangForm ? { h: cur, fn: ulangForm } : null;
   const g = b.dataset.go;
   if (cur === g) route(); else location.hash = g;
 });
@@ -1123,6 +1241,8 @@ const ULANG = /email tidak valid|kode usaha tidak valid/i;
 const perluUlang = r => r.err && !r.email && r.type !== "pengunjung" && ULANG.test(r.err);
 if (getQ().some(perluUlang)) setQ(getQ().map(r => perluUlang(r) ? Object.assign({}, r, { err: "", fails: 0 }) : r));
 updStatus(); route(); sync(); armRetry(); reconcile(); if (getQ().length) regSync();
+statusIngat();
+if (ingatAktif() && ingatBisa()) daftarIngat().catch(() => { });   // daftar ulang tiap dibuka (mis. setelah aplikasi baru dipasang)
 
 /* ---------- Service worker & pembaruan ---------- */
 if ("serviceWorker" in navigator) {

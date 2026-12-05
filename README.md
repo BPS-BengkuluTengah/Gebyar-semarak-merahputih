@@ -1,4 +1,4 @@
-# Gebyar Semarak Merah Putih — BPS Kabupaten Bengkulu Tengah
+# Gebyar Semarak Merah Putih, BPS Kabupaten Bengkulu Tengah
 
 Web app (PWA) survei dampak ekonomi Bazar UMKM & Kuliner. Dapat di-install, berjalan **offline**, dan
 data dikirim otomatis ke Google Spreadsheet (beberapa sheet) lewat Google Apps Script saat ada sinyal.
@@ -26,6 +26,10 @@ Buku panduan pengguna (PDF): `docs/Buku-Panduan-Gebyar-Semarak-Merah-Putih.pdf` 
 - Lokasi (GPS) diambil otomatis pada setiap form (GPS, lalu jaringan bila GPS gagal); tetap bisa disimpan walau lokasi belum tersedia.
 - Validasi di perangkat (wajib isi, rentang angka, no HP), penanda progres kolom wajib, total dihitung otomatis.
 - **Draf otomatis:** isian yang belum disimpan dipulihkan bila aplikasi tertutup atau HP mati.
+- **Panduan "Cara mengisi"**: tombol di beranda, layar masuk, dan setiap form. Isinya penjelasan dengan bahasa sehari-hari (arti omzet, pendapatan bersih, transaksi, pekerja, biaya, dan contoh hitungannya), cara ganti HP, isian pengunjung, dan apa yang terjadi kalau tidak ada sinyal. Bisa dibuka tanpa sinyal. Bagian yang sesuai langsung terbuka, dan tombol Kembali membawa pengguna ke form yang sama dengan isian yang masih utuh.
+- **Pengingat harian (notifikasi)**: setelah menyimpan data harian, pelaku usaha ditawari "Nyalakan pengingat". Bila izin diberikan, HP memunculkan satu pemberitahuan per hari (jam 9 pagi sampai 9 malam) kalau ada usaha di HP itu yang belum mengisi hari ini. Ketuk pemberitahuan untuk langsung membuka form.
+  - Memakai Periodic Background Sync, jadi **hanya berjalan di Chrome Android dengan aplikasi yang sudah dipasang** di layar utama. Jamnya diatur oleh Chrome (kira-kira sekali atau dua kali sehari, tergantung seberapa sering aplikasi dipakai), jadi tidak bisa dijamin tepat waktu. Di iPhone tidak tersedia.
+  - Pengingat utama tetap tautan **Kirim WA** di sheet `Rekap_Harian`.
 - **Mode ringan** otomatis untuk HP lemah atau bila "kurangi gerakan" aktif (paksa: `localStorage.gsmp_lite = "1"` atau `"0"`).
 
 ## Keandalan data (offline dan online)
@@ -74,7 +78,7 @@ Buku panduan pengguna (PDF): `docs/Buku-Panduan-Gebyar-Semarak-Merah-Putih.pdf` 
 | `js/app.js` | Logika aplikasi: masuk dengan nomor HP, daftar usaha, form, validasi, terbilang, draf, antrean |
 | `js/core.js` | Inti bersama halaman dan service worker: kode usaha, format kirim, outbox IndexedDB, klasifikasi balasan server |
 | `js/config.js` | Pengaturan (URL Apps Script, batas pengunjung, URL publik) |
-| `sw.js` | Cache offline dan Background Sync |
+| `sw.js` | Cache offline, Background Sync, dan pengingat harian |
 | `apps-script/Code.gs` | Server penerima data (Google Apps Script): validasi, anti-ganda, kode usaha, wilayah baku, rekap, dashboard |
 
 ## Catatan

@@ -1,4 +1,4 @@
-// ====== KONFIGURASI — ubah sesuai kebutuhan ======
+// ====== KONFIGURASI: ubah sesuai kebutuhan ======
 self.APP_CONFIG = {
   // URL Web App Google Apps Script (hasil Deploy > Aplikasi web). Kosongkan = data hanya tersimpan di perangkat.
   APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbz5Qn9VFeNqgjKBu6V9aWZSZTwMi4_qR9wDlgDdw8G06eWkRFIkFLo4cMoRYd45Gsqxow/exec",

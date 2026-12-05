@@ -1,6 +1,7 @@
 importScripts("js/config.js", "js/core.js");
 
-const CACHE = "gsmp-v11";
+const CACHE = "gsmp-v12";
+const STATUS = "gsmp-status";   // ringkasan status dari halaman untuk pengingat harian (jangan dihapus saat pembaruan)
 const ASSETS = ["./", "index.html", "css/style.css", "js/app.js", "js/core.js", "js/config.js", "js/qrcode.js", "manifest.webmanifest",
   "assets/logo-bps.png", "assets/logo-mark.png", "assets/icon-192.png", "assets/icon-512.png", "assets/icon-maskable-512.png"];
 
@@ -9,7 +10,7 @@ self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== STATUS).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 // Stale-while-revalidate untuk berkas situs sendiri; tanpa jaringan tetap dilayani dari cache.
@@ -51,3 +52,41 @@ async function flushOutbox() {
   if (retry) throw new Error("retry");                    // browser menjadwalkan ulang
 }
 self.addEventListener("sync", e => { if (e.tag === "gsmp-outbox") e.waitUntil(flushOutbox()); });
+
+// Pengingat harian: Chrome (aplikasi terpasang di Android) membangunkan service worker kira-kira dua kali sehari.
+// Bila ada usaha di HP ini yang belum mengisi hari ini, munculkan satu pemberitahuan per hari, antara jam 9 pagi dan 9 malam.
+const p2 = n => String(n).padStart(2, "0");
+const hariIni = () => { const d = new Date(); return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); };
+async function bacaStatus() {
+  try { const r = await (await caches.open(STATUS)).match("status"); return r ? await r.json() : null; } catch (e) { return null; }
+}
+async function simpanStatus(st) {
+  const c = await caches.open(STATUS);
+  await c.put("status", new Response(JSON.stringify(st), { headers: { "Content-Type": "application/json" } }));
+}
+async function ingatkan() {
+  try { await flushOutbox(); } catch (e) { /* kirim yang tertinggal sekalian; gagal pun tidak apa-apa */ }
+  const st = await bacaStatus(), hari = hariIni(), jam = new Date().getHours();
+  if (!st || !st.ingat || !Array.isArray(st.usaha) || !st.usaha.length) return;
+  if (jam < 9 || jam >= 21 || st.diingatkan === hari) return;
+  if (st.usaha.every(t => t >= hari)) return;                       // semua usaha sudah mengisi hari ini
+  const cs = await self.clients.matchAll({ type: "window" });
+  if (cs.some(c => c.visibilityState === "visible")) return;          // aplikasi sedang dibuka: tidak perlu diingatkan
+  await self.registration.showNotification("Data usaha hari ini belum diisi", {
+    body: "Yuk isi sebentar sebelum tutup. Ketuk di sini untuk membuka formnya.",
+    icon: "assets/icon-192.png", badge: "assets/icon-192.png", tag: "gsmp-ingat", renotify: false,
+    data: { url: "./#pelaku-usaha" }
+  });
+  st.diingatkan = hari;
+  await simpanStatus(st);
+}
+self.addEventListener("periodicsync", e => { if (e.tag === "gsmp-ingat") e.waitUntil(ingatkan()); });
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || "./#pelaku-usaha", self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(cs => {
+    const c = cs.find(x => x.url.startsWith(self.registration.scope));
+    if (!c) return self.clients.openWindow(url);
+    return c.focus().catch(() => { }).then(() => c.navigate ? c.navigate(url) : null).catch(() => { });
+  }));
+});

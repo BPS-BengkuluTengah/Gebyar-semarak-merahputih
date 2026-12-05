@@ -1,7 +1,7 @@
 {
-  "name": "Gebyar Semarak Merah Putih — BPS Kabupaten Bengkulu Tengah",
+  "name": "Gebyar Semarak Merah Putih, BPS Kabupaten Bengkulu Tengah",
   "short_name": "Gebyar Merah Putih",
-  "description": "Survei dampak ekonomi Bazar UMKM & Kuliner — BPS Kabupaten Bengkulu Tengah",
+  "description": "Survei dampak ekonomi Bazar UMKM & Kuliner. BPS Kabupaten Bengkulu Tengah",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
