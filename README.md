@@ -60,8 +60,13 @@ Buku panduan pengguna (PDF): `docs/Buku-Panduan-Gebyar-Semarak-Merah-Putih.pdf` 
 - **Kolom turunan** (header biru, dihitung server, juga untuk data lama):
   - `kode_usaha` di Identitas dan Karakteristik: pengenal usaha (menggantikan email). Data lama diisi dari nomor HP + nama usaha.
   - `asal_kabupaten_baku`, `dom_kabupaten_baku`, `dom_kecamatan_baku`: nama wilayah yang dibakukan (mis. "benteng", "Bengkulu tengah", "Kab. Benteng" → **Bengkulu Tengah**). Pakai kolom ini untuk rekap dan grafik.
-- **`Rekap_Harian`**: daftar semua usaha dengan status **Sudah/Belum** mengisi hari ini (yang belum di atas), nomor HP, jumlah hari mengisi, dan tautan **Kirim WA** berisi pesan pengingat beserta tautan aplikasi.
-- **`Dashboard`**: angka utama (usaha terdaftar, yang mengisi hari ini, total omzet, pengunjung, dll.) dan grafik per hari, per kabupaten/kecamatan, jenis usaha, kepuasan pengunjung, dll.
+- **`Rekap_Harian`**: daftar semua usaha dengan status **Sudah/Belum** mengisi hari ini (yang belum di atas), asal kabupaten/kota, nomor HP, jumlah hari mengisi, dan tautan **Kirim WA** berisi pesan pengingat beserta tautan aplikasi.
+- **`Dashboard`** (monitoring lengkap, font Inter dan Poppins, tanpa garis kisi):
+  - **Kartu angka utama**: usaha terdaftar dan asalnya, yang mengisi hari ini, total dan nilai tengah omzet, pendapatan bersih, pengeluaran, pekerja, transaksi, pengunjung, belanja pengunjung, kepuasan, pembelian produk lokal.
+  - **Pelaku usaha**: pengisian harian, **asal kabupaten/kota pelaku usaha**, omzet menurut asal, jenis usaha, omzet/pendapatan/pengeluaran per hari, struktur pengeluaran, 10 usaha dengan omzet tertinggi, metode pembayaran, metode pengumpulan, tenaga kerja dan transaksi.
+  - **Pengunjung**: per hari, asal kabupaten/kota, kecamatan (Bengkulu Tengah), jenis kelamin, kelompok umur, pekerjaan, tujuan, kepuasan, rincian belanja, profil kunjungan, pembelian produk UMKM lokal.
+  - **Kualitas data**: ringkasan pemantauan (belum mengisi hari ini, tidak mengisi dua hari, belum pernah mengisi, angka janggal, galat) dan daftar isian yang perlu dikonfirmasi.
+  - Setiap tabel punya batang kecil (SPARKLINE) dan grafik di sebelahnya. Grafik membaca sel tabel, jadi ikut berubah saat data diperbarui.
 - Rekap dan dashboard **diperbarui otomatis** setiap 10 menit bila ada data baru (dan saat hari berganti).
 - Menu **Gebyar** (muncul saat spreadsheet dibuka):
   - Perbarui rekap & dashboard sekarang

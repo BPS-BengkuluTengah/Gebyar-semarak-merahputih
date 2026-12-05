@@ -175,7 +175,8 @@ function indeks_() {
   var usaha = [], byKode = {}, byEmail = {};
   if (I) {
     var cK = I.col('kode_usaha'), cH = I.col('no_hp'), cN = I.col('nama_usaha'), cP = I.col('nama_pelaku'), cE = I.col('email'),
-        cJ = I.col('jenis_usaha_rinci');
+        cJ = I.col('jenis_usaha_rinci'), cB = I.col('asal_kabupaten_baku'), cA = I.col('asal_kabupaten'), cL = I.col('asal_kabupaten_lain'),
+        cD = I.col('asal_desa');
     I.rows.forEach(function (v) {
       var hp = unq_(v[cH]), nm = unq_(v[cN]);
       if (!validKode_(unq_(v[cK])) && !hp && !nm) return;   // baris kosong
@@ -183,7 +184,8 @@ function indeks_() {
       var em = cE >= 0 ? canon_(unq_(v[cE])) : '';
       if (em && !byEmail[em]) byEmail[em] = kode;
       if (byKode[kode]) return;
-      var u = { kode: kode, nama_usaha: nm, nama_pelaku: unq_(v[cP]), no_hp: normHp_(hp), email: em, rinci: unq_(v[cJ]), tanggal: {} };
+      var u = { kode: kode, nama_usaha: nm, nama_pelaku: unq_(v[cP]), no_hp: normHp_(hp), email: em, rinci: unq_(v[cJ]),
+        kab: asalUsaha_(cB >= 0 ? unq_(v[cB]) : '', cA >= 0 ? unq_(v[cA]) : '', cL >= 0 ? unq_(v[cL]) : '', cD >= 0 ? unq_(v[cD]) : ''), tanggal: {} };
       byKode[kode] = u; usaha.push(u);
     });
   }
@@ -196,6 +198,13 @@ function indeks_() {
     });
   }
   return { usaha: usaha, byKode: byKode, byEmail: byEmail, I: I, K: K };
+}
+/** Asal kabupaten/kota pelaku usaha untuk rekap: nama baku; luar provinsi ditulis dengan nama daerahnya. */
+function asalUsaha_(baku, kab, lain, desa) {
+  var k = baku || bakuKab_(kab, '', desa);
+  if (k !== LUAR) return k;
+  var nm = String(lain || (kab !== LUAR ? kab : '') || '').replace(/^\s+|\s+$/g, '');
+  return nm ? 'Luar provinsi (' + judul_(nm.toLowerCase()) + ')' : 'Luar provinsi';
 }
 function kodeDariEmail_(email) { return indeks_().byEmail[email] || ''; }
 
@@ -599,25 +608,30 @@ function tulisRekap_(ix) {
   judulLembar_(sh, 'Rekap harian pelaku usaha', tglPanjang_(hari) + ' · diperbarui ' + jamIni_() + ' WIB · otomatis tiap 10 menit');
   sh.getRange(3, 1).setValue('Terdaftar ' + list.length + ' usaha · sudah mengisi hari ini ' + sudah + ' · belum ' + (list.length - sudah))
     .setFontWeight('bold');
-  var head = ['No', 'Hari ini', 'Nama usaha', 'Nama pelaku', 'No HP', 'Jumlah hari mengisi', 'Terakhir mengisi', 'Pengingat', 'Kode usaha'];
+  var head = ['No', 'Hari ini', 'Nama usaha', 'Nama pelaku', 'Asal kabupaten/kota', 'No HP', 'Jumlah hari mengisi', 'Terakhir mengisi', 'Pengingat', 'Kode usaha'];
+  try { sh.setHiddenGridlines(true); } catch (x) {}
+  cukupBaris_(sh, list.length + 6);
+  sh.getRange(1, 1, list.length + 6, head.length).setFontFamily(FONT).setVerticalAlignment('middle');
+  sh.getRange(1, 1).setFontFamily(FONT_JUDUL);
   sh.getRange(5, 1, 1, head.length).setValues([head]).setFontWeight('bold').setFontColor('#ffffff').setBackground('#c8102e')
     .setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
-  sh.setRowHeight(5, 34);
+  sh.setRowHeight(5, 38);
   sh.setFrozenRows(5);
-  [44, 80, 220, 170, 125, 95, 95, 95, 95].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+  [44, 80, 220, 170, 170, 125, 95, 95, 95, 95].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
   if (!list.length) { sh.getRange(6, 1).setValue('Belum ada pelaku usaha yang terdaftar.').setFontColor('#6b5f64'); return; }
   if (sh.getMaxRows() < list.length + 6) sh.insertRowsAfter(sh.getMaxRows(), list.length + 6 - sh.getMaxRows());
   var body = list.map(function (r, i) {
-    return [i + 1, r.st, cell_(r.u.nama_usaha), cell_(r.u.nama_pelaku), cell_(r.u.no_hp), r.n, cell_(r.akhir ? tglPendek_(r.akhir) : '-'), '',
-            cell_(r.u.kode)];
+    return [i + 1, r.st, cell_(r.u.nama_usaha), cell_(r.u.nama_pelaku), cell_(r.u.kab || '-'), cell_(r.u.no_hp), r.n,
+            cell_(r.akhir ? tglPendek_(r.akhir) : '-'), '', cell_(r.u.kode)];
   });
   var rg = sh.getRange(6, 1, body.length, head.length);
   rg.setValues(body).setVerticalAlignment('middle').setFontSize(10)
     .setBorder(true, true, true, true, true, true, '#e5d5d8', SpreadsheetApp.BorderStyle.SOLID);
   sh.getRange(6, 2, body.length, 1).setBackgrounds(list.map(function (r) { return [r.st === 'Sudah' ? '#dcfce7' : '#fee2e2']; }))
     .setFontColors(list.map(function (r) { return [r.st === 'Sudah' ? '#14532d' : '#991b1b']; })).setFontWeight('bold').setHorizontalAlignment('center');
-  [1, 6, 7, 9].forEach(function (c) { sh.getRange(6, c, body.length, 1).setHorizontalAlignment('center'); });
-  sh.getRange(6, 8, body.length, 1).setRichTextValues(list.map(function (r) {
+  [1, 7, 8, 10].forEach(function (c) { sh.getRange(6, c, body.length, 1).setHorizontalAlignment('center'); });
+  sh.setRowHeights(6, body.length, 26);
+  sh.getRange(6, 9, body.length, 1).setRichTextValues(list.map(function (r) {
     var url = r.st === 'Belum' ? waUrl_(r.u) : '';
     var b = SpreadsheetApp.newRichTextValue().setText(url ? 'Kirim WA' : '-');
     if (url) b.setLinkUrl(url);
@@ -626,138 +640,406 @@ function tulisRekap_(ix) {
   try { sh.setTabColor('#15803d'); } catch (x) {}
 }
 
-/** Sheet Dashboard: angka ringkasan + tabel kecil + grafik bawaan Google Sheets. */
-function tulisDashboard_(ix) {
-  var sh = lembar_(DASH), hari = hariIni_();
-  var P = baca_(SHEETS.pengunjung.name), K = ix.K;
+/* ===================== Dashboard ===================== */
+// Tata letak: kolom A tepi, kolom B sampai M kisi 12 kolom sama lebar. Kartu angka 3 kolom, tabel di kiri (B-F), grafik atau
+// tabel kedua di kanan (H-M). Grafik memakai sel tabel di sebelahnya, jadi angkanya ikut berubah saat data diperbarui.
+var FONT = 'Inter', FONT_JUDUL = 'Poppins';
+var W_ = { merah: '#c8102e', merahTua: '#8f0b21', tinta: '#1f1a1c', abu: '#6b6266', abuMuda: '#9a9094', garis: '#ece3e5',
+  latar: '#f6f2f3', putih: '#ffffff', lembut: '#fbeff1', hijau: '#15803d', hijauMuda: '#dcfce7', merahMuda: '#fee2e2', biru: '#0a5ca8', oranye: '#f58220' };
+var KOL_DASH = 13, LEBAR_KISI = 96;
+var RP = '"Rp" #,##0', ANGKA = '#,##0', PERSEN = '0.0%', DES1 = '#,##0.0';
+
+function kol_(c) { return String.fromCharCode(64 + c); }
+function cukupBaris_(sh, n) { if (sh.getMaxRows() < n) sh.insertRowsAfter(sh.getMaxRows(), n - sh.getMaxRows()); }
+function num_(v) {
+  if (typeof v === 'number') return isFinite(v) ? v : 0;
+  var s = unq_(v).replace(/[^\d\-]/g, '');
+  return s ? (Number(s) || 0) : 0;
+}
+function jumlah_(a) { var s = 0; a.forEach(function (x) { s += x; }); return s; }
+function rata_(a) { return a.length ? jumlah_(a) / a.length : 0; }
+function bagi_(a, b) { return b ? a / b : 0; }
+function rpPendek_(n) {
+  n = Math.round(n || 0);
+  if (Math.abs(n) >= 1e9) return 'Rp ' + (n / 1e9).toFixed(1).replace('.', ',') + ' M';
+  if (Math.abs(n) >= 1e6) return 'Rp ' + (n / 1e6).toFixed(1).replace('.', ',') + ' jt';
+  if (Math.abs(n) >= 1e3) return 'Rp ' + Math.round(n / 1e3) + ' rb';
+  return 'Rp ' + n;
+}
+function ribuan_(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+function pctTeks_(x) { return (Math.round(x * 1000) / 10).toString().replace('.', ',') + '%'; }
+
+/** Kumpulkan semua angka dashboard dari sheet data. */
+function hitungDashboard_(ix) {
+  var hari = hariIni_(), P = baca_(SHEETS.pengunjung.name), K = ix.K;
   var pc = function (h) { return P ? P.col(h) : -1; }, kc = function (h) { return K ? K.col(h) : -1; };
-  var num = function (v) { return typeof v === 'number' ? v : (Number(String(v == null ? '' : v).replace(/[^\d.\-]/g, '')) || 0); };
+  var ambil = function (v, i) { return i >= 0 ? v[i] : ''; };
+  var D = { hari: hari, usaha: ix.usaha };
 
-  // ---- pengunjung ----
-  var pv = P ? P.rows.filter(function (v) { return unq_(v[pc('id')]) || unq_(v[pc('tanggal')]); }) : [];
-  var perHariP = {}, uangHariP = {}, belanja = [], puas = {}, tujuan = {}, kerja = {}, kab = {}, kecBT = {}, beliYa = 0, beliN = 0;
-  var komp = [['Makanan & minuman', 'pg_makan_minum'], ['Belanja produk UMKM', 'pg_belanja'], ['Transportasi', 'pg_transport'],
-              ['Parkir', 'pg_parkir'], ['Lainnya', 'pg_lainnya']].map(function (x) { return [x[0], x[1], 0]; });
-  pv.forEach(function (v) {
-    var t = fmt_(v[pc('tanggal')]);
-    perHariP[t] = (perHariP[t] || 0) + 1;
-    var tot = num(v[pc('pg_total')]);
-    belanja.push(tot); uangHariP[t] = (uangHariP[t] || 0) + tot;
-    tambah_(puas, unq_(v[pc('kepuasan')]));
-    pisah_(unq_(v[pc('tujuan')])).forEach(function (x) { tambah_(tujuan, x); });
-    tambah_(kerja, unq_(v[pc('pekerjaan')]));
-    var kb = unq_(v[pc('dom_kabupaten_baku')]) || bakuKab_(unq_(v[pc('dom_kabupaten')]), unq_(v[pc('dom_kecamatan')]), unq_(v[pc('dom_desa')]));
-    tambah_(kab, kb || '(tidak diisi)');
-    if (kb === 'Bengkulu Tengah') tambah_(kecBT, unq_(v[pc('dom_kecamatan_baku')]) || bakuKec_(unq_(v[pc('dom_kecamatan')]), kb) || '(tidak diisi)');
-    var b = unq_(v[pc('beli_produk_lokal')]);
-    if (b) { beliN++; if (b === 'Ya') beliYa++; }
-    komp.forEach(function (k) { k[2] += num(v[pc(k[1])]); });
-  });
-  var puasN = 0; Object.keys(puas).forEach(function (k) { puasN += puas[k]; });
-
-  // ---- pelaku usaha ----
-  // satu isian per usaha per hari (baris ganda peninggalan versi lama dihitung sekali)
-  var seenK = {};
-  var kv = K ? K.rows.filter(function (v) {
-    var t = fmt_(v[kc('tanggal')]), id = unq_(v[kc('id')]);
-    if (!id && !t) return false;
+  // ---- pelaku usaha: satu isian per usaha per hari (baris ganda peninggalan versi lama dihitung sekali) ----
+  var seen = {}, kv = [];
+  if (K) K.rows.forEach(function (v) {
+    var t = fmt_(ambil(v, kc('tanggal'))), id = unq_(ambil(v, kc('id')));
+    if (!id && !t) return;
     var em = kc('email') >= 0 ? canon_(unq_(v[kc('email')])) : '';
-    var kode = validKode_(unq_(v[kc('kode_usaha')])) ? unq_(v[kc('kode_usaha')]) : (ix.byEmail[em] || em || id);
-    if (seenK[kode + '|' + t]) return false;
-    seenK[kode + '|' + t] = 1;
-    return true;
-  }) : [];
-  var perHariK = {}, omzetHari = {}, omzet = [], bayar = {};
-  kv.forEach(function (v) {
-    var t = fmt_(v[kc('tanggal')]);
-    perHariK[t] = (perHariK[t] || 0) + 1;
-    var o = num(v[kc('omzet_harian')]);
-    omzet.push(o); omzetHari[t] = (omzetHari[t] || 0) + o;
-    pisah_(unq_(v[kc('metode_pembayaran')])).forEach(function (x) { tambah_(bayar, x); });
+    var kd = unq_(ambil(v, kc('kode_usaha')));
+    var kode = validKode_(kd) ? kd : (ix.byEmail[em] || '');
+    var kunci = (kode || em || id) + '|' + t;
+    if (seen[kunci]) return;
+    seen[kunci] = 1;
+    var g = function (h) { return num_(ambil(v, kc(h))); };
+    kv.push({ t: t, kode: kode, u: kode ? ix.byKode[kode] : null, omzet: g('omzet_harian'), pend: g('pendapatan_harian'),
+      keluar: g('pengeluaran_harian'), trx: g('jumlah_transaksi'), tkB: g('tk_dibayar'), tkT: g('tk_tidak_dibayar'),
+      upah: g('biaya_tenaga_kerja'), bahan: g('biaya_produksi'), sewa: g('op_sewa_lapak'), inet: g('op_internet'), listrik: g('op_listrik'),
+      parkir: g('op_parkir'), bersih: g('op_kebersihan'), bayar: pisah_(unq_(ambil(v, kc('metode_pembayaran')))),
+      kumpul: unq_(ambil(v, kc('metode_pengumpulan'))) });
   });
-  var rinci = {}, mengisiHariIni = 0;
-  ix.usaha.forEach(function (u) {
-    pisah_(u.rinci).forEach(function (x) { tambah_(rinci, x); });
-    if (u.tanggal[hari]) mengisiHariIni++;
+  D.kv = kv;
+  D.kvHari = kv.filter(function (x) { return x.t === hari; });
+  D.mengisiHariIni = ix.usaha.filter(function (u) { return u.tanggal[hari]; }).length;
+  return hitungPengunjung_(D, P, pc, ambil);
+}
+function hitungPengunjung_(D, P, pc, ambil) {
+  var pv = [];
+  if (P) P.rows.forEach(function (v) {
+    if (!unq_(ambil(v, pc('id'))) && !unq_(ambil(v, pc('tanggal')))) return;
+    var g = function (h) { return num_(ambil(v, pc(h))); }, s = function (h) { return unq_(ambil(v, pc(h))); };
+    var kb = s('dom_kabupaten_baku') || bakuKab_(s('dom_kabupaten'), s('dom_kecamatan'), s('dom_desa'));
+    pv.push({ t: fmt_(ambil(v, pc('tanggal'))), kab: kb, kec: kb === 'Bengkulu Tengah' ? (s('dom_kecamatan_baku') || bakuKec_(s('dom_kecamatan'), kb)) : '',
+      jk: s('jenis_kelamin'), umur: g('umur'), kerja: s('pekerjaan'), romb: g('ukuran_rombongan'), frek: g('frekuensi_kunjungan'),
+      menit: g('lama_jam') * 60 + g('lama_menit'), total: g('pg_total'), makan: g('pg_makan_minum'), belanja: g('pg_belanja'),
+      transport: g('pg_transport'), parkir: g('pg_parkir'), lain: g('pg_lainnya'), beli: s('beli_produk_lokal'), lokal: g('nilai_produk_lokal'),
+      puas: s('kepuasan'), tujuan: pisah_(s('tujuan')) });
   });
+  D.pv = pv;
+  D.pvHari = pv.filter(function (x) { return x.t === D.hari; });
+  return D;
+}
 
-  judulLembar_(sh, 'Dashboard Gebyar Semarak Merah Putih',
-    'Diperbarui ' + tglPanjang_(hari) + ' pukul ' + jamIni_() + ' WIB · otomatis tiap 10 menit · ' + pv.length + ' pengunjung, ' + kv.length + ' isian usaha');
-  var sum = function (a) { var s = 0; a.forEach(function (x) { s += x; }); return s; };
-  var pct = function (a, b) { return b ? a / b : 0; };
-  var kpi = [
-    ['Pengunjung tercatat', pv.length, '#,##0'],
-    ['Pengunjung hari ini', perHariP[hari] || 0, '#,##0'],
-    ['Pengunjung asal Bengkulu Tengah', pct(kab['Bengkulu Tengah'] || 0, pv.length), '0.0%'],
-    ['Total belanja pengunjung tercatat', sum(belanja), '"Rp" #,##0'],
-    ['Belanja per pengunjung (median)', median_(belanja), '"Rp" #,##0'],
-    ['Pengunjung puas atau sangat puas', pct((puas['Sangat puas'] || 0) + (puas['Puas'] || 0), puasN), '0.0%'],
-    ['Pengunjung membeli produk UMKM lokal', pct(beliYa, beliN), '0.0%'],
-    ['Pelaku usaha terdaftar', ix.usaha.length, '#,##0'],
-    ['Pelaku usaha mengisi hari ini', mengisiHariIni, '#,##0'],
-    ['Total omzet usaha tercatat (' + kv.length + ' isian)', sum(omzet), '"Rp" #,##0'],
-    ['Omzet harian per usaha (median)', median_(omzet), '"Rp" #,##0']
-  ];
-  sh.getRange(4, 1, 1, 2).setValues([['Ringkasan', 'Nilai']]).setFontWeight('bold').setFontColor('#ffffff').setBackground('#c8102e');
-  sh.getRange(5, 1, kpi.length, 2).setValues(kpi.map(function (k) { return [k[0], k[1]]; }))
-    .setBorder(true, true, true, true, true, true, '#e5d5d8', SpreadsheetApp.BorderStyle.SOLID);
-  sh.getRange(5, 2, kpi.length, 1).setNumberFormats(kpi.map(function (k) { return [k[2]]; })).setFontWeight('bold').setHorizontalAlignment('right');
-  sh.getRange(5 + kpi.length, 1).setValue('Median: nilai tengah, tidak terpengaruh satu-dua isian yang sangat besar. Angka usaha berasal dari isian pelaku usaha yang masuk.')
-    .setFontColor('#6b5f64').setFontSize(9);
+/** Sheet Dashboard. */
+function tulisDashboard_(ix) {
+  var sh = lembar_(DASH), D = hitungDashboard_(ix), hari = D.hari, kv = D.kv, pv = D.pv, U = D.usaha;
+  siapkanDash_(sh);
+  var grafik = [], r = 1;
 
-  var tanggal = {};
-  Object.keys(perHariP).concat(Object.keys(perHariK)).forEach(function (t) { if (/^\d{4}-\d{2}-\d{2}$/.test(t)) tanggal[t] = 1; });
-  var tgl = Object.keys(tanggal).sort();
-  var urutKepuasan = ['Sangat puas', 'Puas', 'Kurang puas', 'Tidak puas'];
-  var bagian = [
-    { judul: 'Pengunjung dan pelaku usaha per hari', jenis: 'column', head: ['Tanggal', 'Pengunjung', 'Usaha mengisi'],
-      rows: tgl.map(function (t) { return [tglPendek_(t), perHariP[t] || 0, perHariK[t] || 0]; }) },
-    { judul: 'Uang beredar tercatat per hari (Rp)', jenis: 'column', rp: true, head: ['Tanggal', 'Belanja pengunjung', 'Omzet usaha'],
-      rows: tgl.map(function (t) { return [tglPendek_(t), uangHariP[t] || 0, omzetHari[t] || 0]; }) },
-    { judul: 'Asal pengunjung (kabupaten/kota)', jenis: 'bar', head: ['Kabupaten/kota', 'Pengunjung'], rows: urut_(kab) },
-    { judul: 'Kecamatan asal pengunjung dari Bengkulu Tengah', jenis: 'bar', head: ['Kecamatan', 'Pengunjung'], rows: urut_(kecBT) },
-    { judul: 'Kepuasan pengunjung', jenis: 'pie', head: ['Kepuasan', 'Pengunjung'],
-      rows: urutKepuasan.filter(function (k) { return puas[k]; }).map(function (k) { return [k, puas[k]]; })
-        .concat(urut_(puas).filter(function (r) { return urutKepuasan.indexOf(r[0]) < 0; })) },
-    { judul: 'Tujuan berkunjung', jenis: 'bar', head: ['Tujuan', 'Pengunjung'], rows: urut_(tujuan) },
-    { judul: 'Pekerjaan pengunjung', jenis: 'bar', head: ['Pekerjaan', 'Pengunjung'], rows: urut_(kerja) },
-    { judul: 'Rincian belanja pengunjung (Rp)', jenis: 'bar', rp: true, head: ['Jenis belanja', 'Total'],
-      rows: komp.filter(function (k) { return k[2] > 0; }).map(function (k) { return [k[0], k[2]]; }) },
-    { judul: 'Jenis usaha yang terdaftar', jenis: 'pie', head: ['Jenis', 'Usaha'], rows: urut_(rinci) },
-    { judul: 'Metode pembayaran di usaha', jenis: 'pie', head: ['Metode', 'Isian'], rows: urut_(bayar) }
+  // ---- kepala ----
+  sh.getRange(1, 1, 3, KOL_DASH).setBackground(W_.merah);
+  sh.setRowHeight(1, 14); sh.setRowHeight(2, 40); sh.setRowHeight(3, 24); sh.setRowHeight(4, 14);
+  sh.getRange(2, 2, 2, 12).mergeAcross();
+  sh.getRange(2, 2).setValue('Dashboard Monitoring Gebyar Semarak Merah Putih').setFontFamily(FONT_JUDUL).setFontSize(18)
+    .setFontWeight('bold').setFontColor(W_.putih);
+  sh.getRange(3, 2).setValue('BPS Kabupaten Bengkulu Tengah  ·  Survei dampak ekonomi Bazar UMKM dan Kuliner  ·  Diperbarui ' +
+    tglPanjang_(hari) + ' pukul ' + jamIni_() + ' WIB, otomatis tiap 10 menit').setFontSize(10).setFontColor('#ffe4e8');
+  sh.getRange(1, 1, 3, KOL_DASH).setVerticalAlignment('middle');
+  r = 5;
+
+  // ---- kartu angka utama ----
+  var nU = U.length, isiH = D.mengisiHariIni, omzet = kv.map(function (x) { return x.omzet; });
+  var totOmzet = jumlah_(omzet), totPend = jumlah_(kv.map(function (x) { return x.pend; })), totKeluar = jumlah_(kv.map(function (x) { return x.keluar; }));
+  var kabU = {}; U.forEach(function (u) { tambah_(kabU, u.kab || '(tidak diisi)'); });
+  var omzetHari = jumlah_(D.kvHari.map(function (x) { return x.omzet; }));
+  var tkB = kv.map(function (x) { return x.tkB; }), tkT = kv.map(function (x) { return x.tkT; });
+  var belanja = pv.map(function (x) { return x.total; }), totBelanja = jumlah_(belanja);
+  var puas = {}, puasN = 0; pv.forEach(function (x) { if (x.puas) { tambah_(puas, x.puas); puasN++; } });
+  var beliN = 0, beliYa = 0; pv.forEach(function (x) { if (x.beli) { beliN++; if (x.beli === 'Ya') beliYa++; } });
+  var bt = pv.filter(function (x) { return x.kab === 'Bengkulu Tengah'; }).length;
+  var keluarTerbesar = urut_({ 'upah pekerja': jumlah_(kv.map(function (x) { return x.upah; })), 'bahan baku': jumlah_(kv.map(function (x) { return x.bahan; })),
+    'operasional': jumlah_(kv.map(function (x) { return x.sewa + x.inet + x.listrik + x.parkir + x.bersih; })) })[0];
+
+  r = judulGrup_(sh, r, 'Ringkasan', 'Angka utama seluruh hari bazar');
+  r = kartuBaris_(sh, r, [
+    { l: 'PELAKU USAHA TERDAFTAR', v: nU, f: ANGKA, k: 'dari ' + Object.keys(kabU).filter(function (k) { return k !== '(tidak diisi)'; }).length + ' asal kabupaten/kota', a: W_.merah },
+    { l: 'MENGISI HARI INI', v: isiH, f: ANGKA, k: pctTeks_(bagi_(isiH, nU)) + ' dari terdaftar · belum ' + (nU - isiH), a: isiH >= nU && nU ? W_.hijau : W_.oranye, kw: isiH >= nU && nU ? W_.hijau : W_.merah },
+    { l: 'TOTAL OMZET TERCATAT', v: totOmzet, f: RP, k: kv.length + ' isian · hari ini ' + rpPendek_(omzetHari), a: W_.biru },
+    { l: 'OMZET PER USAHA PER HARI', v: median_(omzet), f: RP, k: 'nilai tengah · rata-rata ' + rpPendek_(rata_(omzet)), a: W_.biru }
+  ]);
+  r = kartuBaris_(sh, r, [
+    { l: 'TOTAL PENDAPATAN BERSIH', v: totPend, f: RP, k: 'sekitar ' + pctTeks_(bagi_(totPend, totOmzet)) + ' dari omzet', a: W_.hijau },
+    { l: 'TOTAL PENGELUARAN USAHA', v: totKeluar, f: RP, k: keluarTerbesar && keluarTerbesar[1] ? 'terbesar: ' + keluarTerbesar[0] : 'belum ada data', a: W_.oranye },
+    { l: 'PEKERJA PER USAHA PER HARI', v: rata_(tkB) + rata_(tkT), f: DES1, k: 'digaji ' + (Math.round(rata_(tkB) * 10) / 10).toString().replace('.', ',') + ' · tidak digaji ' + (Math.round(rata_(tkT) * 10) / 10).toString().replace('.', ','), a: W_.merah },
+    { l: 'TRANSAKSI PER USAHA PER HARI', v: median_(kv.map(function (x) { return x.trx; })), f: ANGKA, k: 'nilai tengah · total ' + ribuan_(jumlah_(kv.map(function (x) { return x.trx; }))) + ' transaksi', a: W_.biru }
+  ]);
+  r = kartuBaris_(sh, r, [
+    { l: 'PENGUNJUNG TERCATAT', v: pv.length, f: ANGKA, k: 'hari ini ' + D.pvHari.length + ' pengunjung', a: W_.merah },
+    { l: 'TOTAL BELANJA PENGUNJUNG', v: totBelanja, f: RP, k: 'per orang ' + rpPendek_(median_(belanja)) + ' (nilai tengah)', a: W_.biru },
+    { l: 'PENGUNJUNG PUAS', v: bagi_((puas['Sangat puas'] || 0) + (puas['Puas'] || 0), puasN), f: PERSEN, k: 'puas atau sangat puas, dari ' + puasN + ' jawaban', a: W_.hijau },
+    { l: 'MEMBELI PRODUK UMKM LOKAL', v: bagi_(beliYa, beliN), f: PERSEN, k: 'asal Bengkulu Tengah ' + pctTeks_(bagi_(bt, pv.length)), a: W_.oranye }
+  ]);
+
+  // ---- data tabel ----
+  var tglSet = {};
+  kv.concat(pv).forEach(function (x) { if (/^\d{4}-\d{2}-\d{2}$/.test(x.t)) tglSet[x.t] = 1; });
+  var tgl = Object.keys(tglSet).sort();
+  var per = function (arr, f) { var o = {}; arr.forEach(function (x) { o[x.t] = (o[x.t] || 0) + f(x); }); return o; };
+  var nK = per(kv, function () { return 1; }), oK = per(kv, function (x) { return x.omzet; }), pK = per(kv, function (x) { return x.pend; }),
+      eK = per(kv, function (x) { return x.keluar; }), nP = per(pv, function () { return 1; }), bP = per(pv, function (x) { return x.total; });
+  var dist = function (o, total) { return urut_(o).map(function (x) { return [x[0], x[1], bagi_(x[1], total)]; }); };
+
+  // asal kabupaten pelaku usaha + omzetnya
+  var omzetKab = {}, hariKab = {};
+  kv.forEach(function (x) { var k = x.u ? (x.u.kab || '(tidak diisi)') : '(tanpa data usaha)'; omzetKab[k] = (omzetKab[k] || 0) + x.omzet; hariKab[k] = (hariKab[k] || 0) + 1; });
+  var rinci = {}; U.forEach(function (u) { pisah_(u.rinci).forEach(function (x) { tambah_(rinci, x); }); if (!pisah_(u.rinci).length) tambah_(rinci, '(tidak diisi)'); });
+  var komp = [['Upah pekerja', 'upah'], ['Bahan baku', 'bahan'], ['Sewa lapak', 'sewa'], ['Internet', 'inet'], ['Listrik', 'listrik'], ['Parkir', 'parkir'], ['Kebersihan', 'bersih']]
+    .map(function (k) { return [k[0], jumlah_(kv.map(function (x) { return x[k[1]]; }))]; }).filter(function (k) { return k[1] > 0; });
+  var bayar = {}; kv.forEach(function (x) { x.bayar.forEach(function (b) { tambah_(bayar, b); }); });
+  var kumpul = {}; kv.forEach(function (x) { tambah_(kumpul, x.kumpul || '(tidak diisi)'); });
+  var perUsaha = {};
+  kv.forEach(function (x) { if (!x.u) return; var p = perUsaha[x.kode] = perUsaha[x.kode] || { u: x.u, n: 0, o: 0 }; p.n++; p.o += x.omzet; });
+  var top = Object.keys(perUsaha).map(function (k) { return perUsaha[k]; }).sort(function (a, b) { return b.o - a.o; }).slice(0, 10)
+    .map(function (p) { return [p.u.nama_usaha || p.u.kode, p.u.kab || '-', p.n, p.o]; });
+
+  // pengunjung
+  var kabP = {}, kecP = {}, jk = {}, kerja = {}, tujuan = {}, umur = {};
+  var KU = ['Di bawah 17', '17 sampai 25', '26 sampai 35', '36 sampai 45', '46 sampai 55', '56 ke atas'];
+  pv.forEach(function (x) {
+    tambah_(kabP, x.kab || '(tidak diisi)');
+    if (x.kab === 'Bengkulu Tengah') tambah_(kecP, x.kec || '(tidak diisi)');
+    tambah_(jk, x.jk || '(tidak diisi)'); tambah_(kerja, x.kerja || '(tidak diisi)');
+    x.tujuan.forEach(function (t) { tambah_(tujuan, t); });
+    if (x.umur > 0) tambah_(umur, KU[x.umur < 17 ? 0 : x.umur <= 25 ? 1 : x.umur <= 35 ? 2 : x.umur <= 45 ? 3 : x.umur <= 55 ? 4 : 5]);
+  });
+  var urutPuas = ['Sangat puas', 'Puas', 'Cukup puas', 'Kurang puas', 'Tidak puas'];
+  var puasRows = urutPuas.filter(function (k) { return puas[k]; }).map(function (k) { return [k, puas[k], bagi_(puas[k], puasN)]; })
+    .concat(urut_(puas).filter(function (x) { return urutPuas.indexOf(x[0]) < 0; }).map(function (x) { return [x[0], x[1], bagi_(x[1], puasN)]; }));
+  var kompP = [['Makan dan minum', 'makan'], ['Belanja produk UMKM', 'belanja'], ['Transportasi', 'transport'], ['Parkir', 'parkir'], ['Lainnya', 'lain']]
+    .map(function (k) { return [k[0], jumlah_(pv.map(function (x) { return x[k[1]]; }))]; }).filter(function (k) { return k[1] > 0; });
+  var totKompP = jumlah_(kompP.map(function (k) { return k[1]; })), totKomp = jumlah_(komp.map(function (k) { return k[1]; }));
+  var lokal = pv.filter(function (x) { return x.beli === 'Ya'; }).map(function (x) { return x.lokal; });
+
+  // kualitas data
+  var cek = [];
+  kv.forEach(function (x) {
+    var nama = x.u ? (x.u.nama_usaha || x.u.kode) : '(tanpa data usaha)', c = [];
+    if (x.pend > x.omzet) c.push('pendapatan lebih besar dari omzet');
+    if (x.omzet === 0 && x.trx > 0) c.push('omzet 0 tapi ada transaksi');
+    if (x.omzet > 0 && x.trx === 0) c.push('ada omzet tapi transaksi 0');
+    if (x.omzet > 20000000) c.push('omzet di atas Rp 20 juta');
+    if (x.keluar > 20000000) c.push('pengeluaran di atas Rp 20 juta');
+    if (x.trx > 2000) c.push('lebih dari 2.000 transaksi');
+    if (c.length) cek.push([nama, x.t ? tglPendek_(x.t) : '-', c.join(', ')]);
+  });
+  var log = baca_('Log_Error');
+  var belumPernah = U.filter(function (u) { return !Object.keys(u.tanggal).length; }).length;
+  var kemarin = Utilities.formatDate(new Date(new Date().getTime() - 864e5), tz_(), 'yyyy-MM-dd');
+  var absen2 = U.filter(function (u) { return Object.keys(u.tanggal).length && !u.tanggal[hari] && !u.tanggal[kemarin]; }).length;
+
+  var B = [
+    { grup: 'Pelaku usaha', ket: 'Dari isian harian pelaku usaha di aplikasi' },
+    { kiri: { judul: 'Pengisian harian', head: ['Tanggal', 'Usaha mengisi', 'Dari terdaftar'], f: [ANGKA, PERSEN], bar: 1,
+        rows: tgl.map(function (t) { return [tglPendek_(t), nK[t] || 0, bagi_(nK[t] || 0, nU)]; }) },
+      grafik: { jenis: 'column', seri: 1, warna: [W_.merah] } },
+    { kiri: { judul: 'Asal kabupaten/kota pelaku usaha', head: ['Kabupaten/kota', 'Usaha', 'Persen'], f: [ANGKA, PERSEN], bar: 1, rows: dist(kabU, nU) },
+      grafik: { jenis: 'bar', seri: 1, warna: [W_.biru] } },
+    { kiri: { judul: 'Omzet menurut asal pelaku usaha', head: ['Kabupaten/kota', 'Total omzet', 'Isian'], f: [RP, ANGKA],
+        rows: urut_(omzetKab).map(function (x) { return [x[0], x[1], hariKab[x[0]]]; }) },
+      grafik: { jenis: 'bar', seri: 1, warna: [W_.oranye] } },
+    { kiri: { judul: 'Jenis usaha terdaftar', head: ['Jenis', 'Usaha', 'Persen'], f: [ANGKA, PERSEN], bar: 1, rows: dist(rinci, nU) },
+      grafik: { jenis: 'pie', seri: 1 } },
+    { kiri: { judul: 'Omzet, pendapatan, dan pengeluaran per hari', head: ['Tanggal', 'Omzet', 'Pendapatan', 'Pengeluaran'], f: [RP, RP, RP],
+        rows: tgl.map(function (t) { return [tglPendek_(t), oK[t] || 0, pK[t] || 0, eK[t] || 0]; }) },
+      grafik: { jenis: 'column', seri: 3, warna: [W_.biru, W_.hijau, W_.oranye] } },
+    { kiri: { judul: 'Struktur pengeluaran usaha', head: ['Komponen', 'Total', 'Persen'], f: [RP, PERSEN], bar: 1,
+        rows: komp.sort(function (a, b) { return b[1] - a[1]; }).map(function (k) { return [k[0], k[1], bagi_(k[1], totKomp)]; }) },
+      grafik: { jenis: 'pie', seri: 1 } },
+    { kiri: { judul: '10 usaha dengan omzet tertinggi', head: ['Nama usaha', 'Asal', 'Hari isi', 'Total omzet'], span: [2, 1, 1, 1], f: [null, ANGKA, RP], rows: top },
+      kanan: { judul: 'Metode pembayaran', head: ['Metode', 'Isian', 'Persen'], f: [ANGKA, PERSEN], bar: 1, rows: dist(bayar, kv.length) } },
+    { kiri: { judul: 'Metode pengumpulan data', head: ['Metode', 'Isian', 'Persen'], f: [ANGKA, PERSEN], bar: 1, rows: dist(kumpul, kv.length) },
+      kanan: { judul: 'Tenaga kerja dan transaksi', head: ['Uraian', 'Nilai'], f: [DES1], fBaris: [DES1, DES1, DES1, RP], rows: [
+        ['Pekerja digaji per usaha per hari', rata_(tkB)], ['Pekerja tidak digaji per usaha per hari', rata_(tkT)],
+        ['Transaksi per usaha per hari (rata-rata)', rata_(kv.map(function (x) { return x.trx; }))],
+        ['Omzet per transaksi', bagi_(totOmzet, jumlah_(kv.map(function (x) { return x.trx; })))]], spanLabel: 4 } },
+
+    { grup: 'Pengunjung', ket: 'Dari form pengunjung' },
+    { kiri: { judul: 'Pengunjung per hari', head: ['Tanggal', 'Pengunjung', 'Total belanja'], f: [ANGKA, RP],
+        rows: tgl.map(function (t) { return [tglPendek_(t), nP[t] || 0, bP[t] || 0]; }) },
+      grafik: { jenis: 'column', seri: 1, warna: [W_.merah] } },
+    { kiri: { judul: 'Asal pengunjung (kabupaten/kota)', head: ['Kabupaten/kota', 'Pengunjung', 'Persen'], f: [ANGKA, PERSEN], bar: 1, rows: dist(kabP, pv.length) },
+      grafik: { jenis: 'bar', seri: 1, warna: [W_.biru] } },
+    { kiri: { judul: 'Kecamatan asal pengunjung dari Bengkulu Tengah', head: ['Kecamatan', 'Pengunjung', 'Persen'], f: [ANGKA, PERSEN], bar: 1, rows: dist(kecP, bt) },
+      grafik: { jenis: 'bar', seri: 1, warna: [W_.merah] } },
+    { kiri: { judul: 'Jenis kelamin pengunjung', head: ['Jenis kelamin', 'Pengunjung', 'Persen'], f: [ANGKA, PERSEN], bar: 1, rows: dist(jk, pv.length) },
+      grafik: { jenis: 'pie', seri: 1 } },
+    { kiri: { judul: 'Kelompok umur pengunjung', head: ['Umur (tahun)', 'Pengunjung', 'Persen'], f: [ANGKA, PERSEN], bar: 1,
+        rows: KU.filter(function (k) { return umur[k]; }).map(function (k) { return [k, umur[k], bagi_(umur[k], pv.length)]; }) },
+      grafik: { jenis: 'column', seri: 1, warna: [W_.oranye] } },
+    { kiri: { judul: 'Pekerjaan pengunjung', head: ['Pekerjaan', 'Pengunjung', 'Persen'], f: [ANGKA, PERSEN], bar: 1, rows: dist(kerja, pv.length) },
+      grafik: { jenis: 'bar', seri: 1, warna: [W_.biru] } },
+    { kiri: { judul: 'Tujuan berkunjung', head: ['Tujuan', 'Pengunjung', 'Persen'], f: [ANGKA, PERSEN], bar: 1, rows: dist(tujuan, pv.length) },
+      grafik: { jenis: 'bar', seri: 1, warna: [W_.hijau] } },
+    { kiri: { judul: 'Kepuasan pengunjung', head: ['Kepuasan', 'Pengunjung', 'Persen'], f: [ANGKA, PERSEN], bar: 1, rows: puasRows },
+      grafik: { jenis: 'pie', seri: 1, warna: [W_.hijau, '#4ade80', W_.oranye, W_.merah, W_.abu] } },
+    { kiri: { judul: 'Rincian belanja pengunjung', head: ['Jenis belanja', 'Total', 'Persen'], f: [RP, PERSEN], bar: 1,
+        rows: kompP.sort(function (a, b) { return b[1] - a[1]; }).map(function (k) { return [k[0], k[1], bagi_(k[1], totKompP)]; }) },
+      grafik: { jenis: 'pie', seri: 1 } },
+    { kiri: { judul: 'Profil kunjungan', head: ['Uraian', 'Nilai'], spanLabel: 4, f: [DES1], rows: pv.length ? [
+        ['Rata-rata ukuran rombongan (orang)', rata_(pv.map(function (x) { return x.romb; }))],
+        ['Lama kunjungan, nilai tengah (menit)', median_(pv.map(function (x) { return x.menit; }))],
+        ['Rata-rata kunjungan ke bazar (kali)', rata_(pv.map(function (x) { return x.frek; }))],
+        ['Baru pertama kali datang (persen)', bagi_(pv.filter(function (x) { return x.frek === 1; }).length, pv.length) * 100]] : [] },
+      kanan: { judul: 'Pembelian produk UMKM lokal', head: ['Uraian', 'Nilai'], spanLabel: 4, f: [RP], rows: pv.length ? [
+        ['Pengunjung yang membeli (orang)', beliYa], ['Total pembelian produk lokal', jumlah_(lokal)],
+        ['Pembelian per pembeli, nilai tengah', median_(lokal)], ['Pembelian per pembeli, rata-rata', rata_(lokal)]] : [], fBaris: [ANGKA, RP, RP, RP] } },
+
+    { grup: 'Kualitas data', ket: 'Untuk petugas: isian yang sebaiknya dikonfirmasi ke pelaku usaha' },
+    { kiri: { judul: 'Ringkasan pemantauan', head: ['Uraian', 'Jumlah'], spanLabel: 4, f: [ANGKA], rows: [
+        ['Usaha belum mengisi hari ini', nU - isiH], ['Usaha tidak mengisi kemarin dan hari ini', absen2],
+        ['Usaha terdaftar yang belum pernah isi data harian', belumPernah], ['Isian harian dengan angka janggal', cek.length],
+        ['Isian harian tanpa data usaha', kv.filter(function (x) { return !x.u; }).length],
+        ['Catatan galat di sheet Log_Error', log ? Math.max(log.rows.length, 0) : 0]] },
+      kanan: { judul: 'Isian yang perlu dicek', head: ['Usaha', 'Tanggal', 'Catatan'], span: [2, 1, 3], f: [null, null], rows: cek.slice(-12).reverse(), wrap: true } }
   ];
-  var r = 5 + kpi.length + 3, grafik = [];
-  sh.setColumnWidth(1, 300); sh.setColumnWidth(2, 150); sh.setColumnWidth(3, 150); sh.setColumnWidth(4, 24);
-  bagian.forEach(function (b) {
-    sh.getRange(r, 1).setValue(b.judul).setFontWeight('bold').setFontColor('#c8102e').setFontSize(12);
-    sh.getRange(r + 1, 1, 1, b.head.length).setValues([b.head]).setFontWeight('bold').setBackground('#f3e8ea');
-    if (b.rows.length) {
-      if (sh.getMaxRows() < r + b.rows.length + 20) sh.insertRowsAfter(sh.getMaxRows(), r + b.rows.length + 20 - sh.getMaxRows());
-      sh.getRange(r + 2, 1, b.rows.length, b.head.length).setValues(b.rows.map(function (x) { return x.map(function (y) { return typeof y === 'string' ? cell_(y) : y; }); }));
-      if (b.rp) sh.getRange(r + 2, 2, b.rows.length, b.head.length - 1).setNumberFormat('"Rp" #,##0');
-      grafik.push({ jenis: b.jenis, judul: b.judul, baris: r + 1, n: b.rows.length + 1, kolom: b.head.length, jangkar: r });
-    } else {
-      sh.getRange(r + 2, 1).setValue('Belum ada data').setFontColor('#6b5f64');
+
+  r += 1;
+  B.forEach(function (b) {
+    if (b.grup) { r = judulGrup_(sh, r, b.grup, b.ket); return; }
+    var hKiri = b.kiri ? tabel_(sh, r, 2, b.kiri) : 0, hKanan = 0;
+    if (b.kanan) hKanan = tabel_(sh, r, 8, b.kanan);
+    else if (b.grafik && b.kiri.rows.length) {
+      var tinggiBaris = 15;
+      grafik.push({ jenis: b.grafik.jenis, judul: b.kiri.judul, baris: r + 1, n: b.kiri.rows.length + 1, seri: b.grafik.seri, warna: b.grafik.warna, jangkar: r, tinggi: tinggiBaris * 21 + (hKiri > tinggiBaris ? 0 : 0) });
+      hKanan = tinggiBaris;
     }
-    r += Math.max(b.rows.length + 4, 19);
+    r += Math.max(hKiri, hKanan) + 1;
   });
+  cukupBaris_(sh, r + 2);
+  sh.getRange(r, 2).setValue('Nilai tengah (median): angka di urutan tengah, tidak terpengaruh satu-dua isian yang sangat besar. Angka usaha berasal dari isian pelaku usaha yang sudah masuk; usaha yang belum mengisi tidak ikut terhitung.')
+    .setFontSize(9).setFontColor(W_.abu);
+  sh.getRange(r, 2, 1, 12).mergeAcross();
+  sh.getRange(r, 2).setWrap(true); sh.setRowHeight(r, 34);
+
   // grafik dibuat ulang hanya bila tata letaknya berubah (nilai di sel yang sama diperbarui otomatis oleh Sheets)
-  var sig = JSON.stringify(grafik.map(function (g) { return [g.jenis, g.baris, g.n, g.kolom]; }));
+  var sig = 'v6' + JSON.stringify(grafik.map(function (g) { return [g.jenis, g.baris, g.n, g.seri]; }));
   var props = PropertiesService.getScriptProperties(), ada = sh.getCharts();
   if (props.getProperty('dash_sig') !== sig || ada.length !== grafik.length) {
     ada.forEach(function (c) { sh.removeChart(c); });
     grafik.forEach(function (g) { sh.insertChart(buatGrafik_(sh, g)); });
     props.setProperty('dash_sig', sig);
   }
-  try { sh.setTabColor('#0a5ca8'); } catch (x) {}
+  try { sh.setTabColor(W_.merah); } catch (x) {}
+}
+
+function siapkanDash_(sh) {
+  if (sh.getMaxColumns() < KOL_DASH) sh.insertColumnsAfter(sh.getMaxColumns(), KOL_DASH - sh.getMaxColumns());
+  else if (sh.getMaxColumns() > KOL_DASH) sh.deleteColumns(KOL_DASH + 1, sh.getMaxColumns() - KOL_DASH);
+  cukupBaris_(sh, 420);
+  var semua = sh.getRange(1, 1, sh.getMaxRows(), KOL_DASH);
+  semua.breakApart();
+  semua.setFontFamily(FONT).setFontSize(10).setFontColor(W_.tinta).setBackground(W_.latar).setVerticalAlignment('middle').setWrap(false);
+  try { sh.setHiddenGridlines(true); } catch (x) {}
+  sh.setColumnWidth(1, 18);
+  for (var c = 2; c <= KOL_DASH; c++) sh.setColumnWidth(c, LEBAR_KISI);
+  sh.setRowHeights(1, sh.getMaxRows(), 21);
+  sh.setFrozenRows(0);
+}
+function judulGrup_(sh, r, judul, ket) {
+  cukupBaris_(sh, r + 3);
+  sh.setRowHeight(r, 34);
+  sh.getRange(r, 2, 1, 12).mergeAcross();
+  var t = SpreadsheetApp.newRichTextValue().setText(judul + (ket ? '   ' + ket : ''))
+    .setTextStyle(0, judul.length, SpreadsheetApp.newTextStyle().setFontFamily(FONT_JUDUL).setFontSize(15).setBold(true).setForegroundColor(W_.merahTua).build());
+  if (ket) t.setTextStyle(judul.length, judul.length + 3 + ket.length, SpreadsheetApp.newTextStyle().setFontSize(10).setForegroundColor(W_.abu).build());
+  sh.getRange(r, 2).setRichTextValue(t.build()).setVerticalAlignment('bottom');
+  sh.getRange(r, 2, 1, 12).setBorder(null, null, true, null, null, null, W_.merah, SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
+  sh.setRowHeight(r + 1, 10);
+  return r + 2;
+}
+/** Satu baris berisi empat kartu angka (tiap kartu 3 kolom x 3 baris). */
+function kartuBaris_(sh, r, kartu) {
+  cukupBaris_(sh, r + 4);
+  var nilai = [[], [], []], fmt = [], warna = [];
+  kartu.forEach(function (k) {
+    nilai[0].push(k.l, '', ''); nilai[1].push(k.v, '', ''); nilai[2].push(k.k || '', '', '');
+    fmt.push(k.f, ANGKA, ANGKA); warna.push(k.kw || W_.abu, W_.abu, W_.abu);
+  });
+  var rg = sh.getRange(r, 2, 3, 12);
+  rg.setValues(nilai).setBackground(W_.putih);
+  sh.getRange(r + 1, 2, 1, 12).setNumberFormats([fmt]).setFontFamily(FONT_JUDUL).setFontSize(19).setFontWeight('bold');
+  sh.getRange(r, 2, 1, 12).setFontSize(8).setFontWeight('bold').setFontColor(W_.abuMuda).setVerticalAlignment('bottom');
+  sh.getRange(r + 2, 2, 1, 12).setFontSize(9).setFontColors([warna]).setVerticalAlignment('top');
+  sh.setRowHeight(r, 26); sh.setRowHeight(r + 1, 36); sh.setRowHeight(r + 2, 24); sh.setRowHeight(r + 3, 12);
+  kartu.forEach(function (k, i) {
+    var c = 2 + i * 3, kr = sh.getRange(r, c, 3, 3);
+    kr.mergeAcross();
+    kr.setBorder(true, true, true, true, null, null, W_.garis, SpreadsheetApp.BorderStyle.SOLID);
+    sh.getRange(r, c, 3, 1).setBorder(null, true, null, null, null, null, k.a || W_.merah, SpreadsheetApp.BorderStyle.SOLID_THICK);
+  });
+  sh.getRange(r, 2, 3, 12).setHorizontalAlignment('left');
+  return r + 4;
+}
+/**
+ * Tabel di kartu putih. c = kolom awal (2 kiri, 8 kanan). b.head = [label, nilai...], b.span = lebar kolom tiap isian (bawaan label 2,
+ * nilai 1), b.bar = 1 menambah kolom batang (SPARKLINE) dari nilai pertama. Mengembalikan jumlah baris yang dipakai.
+ */
+function tabel_(sh, r, c, b) {
+  var span = b.span || [b.spanLabel || 2].concat(b.head.slice(1).map(function () { return 1; }));
+  var lebar = jumlah_(span) + (b.bar ? 1 : 0), n = b.rows.length;
+  cukupBaris_(sh, r + n + 4);
+  var kotak = sh.getRange(r, c, n + 2 + (n ? 0 : 1), lebar);
+  kotak.setBackground(W_.putih).setBorder(true, true, true, true, null, null, W_.garis, SpreadsheetApp.BorderStyle.SOLID);
+  sh.getRange(r, c).setValue(b.judul).setFontFamily(FONT_JUDUL).setFontSize(11).setFontWeight('bold').setFontColor(W_.tinta);
+  sh.getRange(r, c, 1, lebar).mergeAcross();
+  sh.setRowHeight(r, 30);
+  // baris judul kolom + isi, ditulis per kolom isian (kolom gabungan diisi kosong)
+  var lebarkan = function (row) {
+    var o = [];
+    row.forEach(function (v, i) { o.push(typeof v === 'string' ? cell_(v) : v); for (var s = 1; s < span[i]; s++) o.push(''); });
+    if (b.bar) o.push('');
+    return o;
+  };
+  var head = lebarkan(b.head);
+  sh.getRange(r + 1, c, 1, lebar).setValues([head]).setBackground(W_.lembut).setFontColor(W_.merahTua).setFontWeight('bold').setFontSize(9);
+  if (!n) {
+    sh.getRange(r + 2, c).setValue('Belum ada data').setFontColor(W_.abu);
+    sh.getRange(r + 1, c, 2, lebar).mergeAcross();
+    sh.getRange(r + 1, c).setValue(b.head[0]);
+    return 4;
+  }
+  var isi = sh.getRange(r + 2, c, n, lebar);
+  isi.setValues(b.rows.map(lebarkan)).setFontSize(10);
+  sh.getRange(r + 1, c, n + 1, lebar).setBorder(null, null, null, null, null, true, '#f3ecee', SpreadsheetApp.BorderStyle.SOLID);
+  // gabungkan kolom yang lebarnya lebih dari 1
+  var x = c;
+  span.forEach(function (s, i) {
+    if (s > 1) sh.getRange(r + 1, x, n + 1, s).mergeAcross();
+    if (i > 0) {
+      var f = b.fBaris && i === 1 ? b.fBaris.map(function (z) { return [z]; }) : null;
+      var kolomIsi = sh.getRange(r + 2, x, n, s);
+      if (f) kolomIsi.setNumberFormats(f.map(function (z) { var a = [z[0]]; for (var q = 1; q < s; q++) a.push(z[0]); return a; }));
+      else if (b.f && b.f[i - 1]) kolomIsi.setNumberFormat(b.f[i - 1]);
+      sh.getRange(r + 1, x, n + 1, s).setHorizontalAlignment(typeof b.rows[0][i] === 'number' ? 'right' : 'left');
+    }
+    x += s;
+  });
+  // teks panjang (mis. nama daerah luar provinsi) dibungkus; tinggi baris menyesuaikan
+  sh.getRange(r + 2, c, n, lebar).setWrap(true);
+  if (b.wrap) sh.getRange(r + 2, c, n, lebar).setFontSize(9);
+  try { sh.autoResizeRows(r + 2, n); } catch (x) {}
+  if (b.bar) {
+    var kv = c + span[0], maks = 0;
+    b.rows.forEach(function (row) { maks = Math.max(maks, Number(row[1]) || 0); });
+    sh.getRange(r + 2, x, n, 1).setFormulas(b.rows.map(function (row, i) {
+      return ['=SPARKLINE(' + kol_(kv) + (r + 2 + i) + ',{"charttype","bar";"max",' + Math.max(maks, 1) + ';"color1","' + W_.merah + '"})'];
+    }));
+  }
+  sh.getRange(r + 1 + n, c, 1, lebar).setBorder(null, null, true, null, null, null, W_.garis, SpreadsheetApp.BorderStyle.SOLID);
+  return n + 3;
 }
 function buatGrafik_(sh, g) {
   var T = Charts.ChartType;
+  var kLabel = 2, kNilai = 4;   // tabel kiri: label di B (gabungan B:C), nilai mulai D
   var b = sh.newChart().setChartType(g.jenis === 'pie' ? T.PIE : (g.jenis === 'bar' ? T.BAR : T.COLUMN))
-    .addRange(sh.getRange(g.baris, 1, g.n, g.kolom)).setNumHeaders(1).setPosition(g.jangkar, 5, 0, 0)
-    .setOption('title', g.judul).setOption('width', 640).setOption('height', 340).setOption('colors', WARNA_)
-    .setOption('legend', { position: g.jenis === 'pie' ? 'right' : (g.kolom > 2 ? 'top' : 'none') });
-  if (g.jenis === 'pie') b.setOption('pieHole', 0.45);
+    .addRange(sh.getRange(g.baris, kLabel, g.n, 1)).addRange(sh.getRange(g.baris, kNilai, g.n, g.seri)).setNumHeaders(1)
+    .setPosition(g.jangkar, 8, 4, 2)
+    .setOption('title', g.judul).setOption('width', 6 * LEBAR_KISI - 8).setOption('height', g.tinggi || 310)
+    .setOption('fontName', FONT).setOption('backgroundColor', W_.putih)
+    .setOption('titleTextStyle', { color: W_.tinta, fontSize: 12, bold: true })
+    .setOption('colors', g.warna || [W_.merah, W_.biru, W_.oranye, W_.hijau, '#8b5cf6', W_.abu, '#fbbf24', '#0d9488'])
+    .setOption('legend', { position: g.jenis === 'pie' ? 'right' : (g.seri > 1 ? 'top' : 'none'), textStyle: { color: W_.abu, fontSize: 10 } })
+    .setOption('chartArea', g.jenis === 'pie' ? { left: 16, top: 40, width: '92%', height: '78%' } : { left: g.jenis === 'bar' ? 150 : 70, top: 44, width: g.jenis === 'bar' ? '58%' : '82%', height: '70%' })
+    .setOption('hAxis', { textStyle: { color: W_.abu, fontSize: 10 }, gridlines: { color: '#f1e9eb' }, baselineColor: W_.garis })
+    .setOption('vAxis', { textStyle: { color: W_.abu, fontSize: 10 }, gridlines: { color: '#f1e9eb' }, baselineColor: W_.garis });
+  if (g.jenis === 'pie') b.setOption('pieHole', 0.55).setOption('pieSliceBorderColor', W_.putih).setOption('pieSliceTextStyle', { color: W_.putih, fontSize: 10 });
+  else b.setOption('bar', { groupWidth: '62%' });
   return b.build();
 }
 function tambah_(o, k) { if (k) o[k] = (o[k] || 0) + 1; }
