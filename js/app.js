@@ -93,7 +93,6 @@ function askPersist() {
 }
 
 /* ---------- Ikon & logo ---------- */
-const LOGO = "assets/logo-bps.png";
 const P = {
   store: '<path d="M3 9l1.6-5h14.8L21 9"/><path d="M4.5 9v11h15V9"/><path d="M9.5 20v-6h5v6"/><path d="M3 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14c2.7 0 4.5 1.8 4.5 4.5"/>',
@@ -765,18 +764,21 @@ function vHome() {
   screen = "home";
   setView(`
   <section class="hero">
-    <img src="${LOGO}" alt="Logo BPS Kabupaten Bengkulu Tengah">
+    <img src="assets/logo-mark.png" alt="Logo BPS" width="244" height="186">
     <div class="org">BPS Kabupaten Bengkulu Tengah</div>
     <h1>Gebyar Semarak <em>Merah Putih</em></h1>
     <p>Survei dampak ekonomi Bazar UMKM dan Kuliner.</p>
-    <div class="pills"><span class="pill">${ic("bolt")} Bisa offline</span><span class="pill">${ic("pin")} Lokasi otomatis</span><span class="pill">${ic("shield")} Sekali sehari</span></div>
+    <ul class="pills"><li class="pill">${ic("bolt")} Bisa offline</li><li class="pill">${ic("pin")} Lokasi otomatis</li><li class="pill">${ic("shield")} Sekali sehari</li></ul>
   </section>
+  <h2 class="cap">Pilih sesuai peran Anda</h2>
   <div class="roles">
     <button class="role" data-go="pelaku-usaha"><span class="tile">${ic("store")}</span><span><b>Pelaku usaha</b><small>Untuk pemilik usaha atau stan di bazar</small></span><span class="go">${ic("go")}</span></button>
     <button class="role" data-go="pengunjung"><span class="tile">${ic("users")}</span><span><b>Pengunjung</b><small>Untuk yang datang ke bazar</small></span><span class="go">${ic("go")}</span></button>
   </div>
-  <button class="btn sec pandu-btn" data-go="panduan">${ic("help")} Cara mengisi (panduan)</button>
-  <button class="btn sec inst" id="installBtn" ${deferredInstall ? "" : "hidden"}>${ic("dl")} Pasang aplikasi di perangkat</button>
+  <div class="roles">
+    <button class="role pandu-btn" data-go="panduan"><span class="tile">${ic("help")}</span><span><b>Cara mengisi</b><small>Panduan singkat, langkah demi langkah</small></span><span class="go">${ic("go")}</span></button>
+    <button class="role inst" id="installBtn" ${deferredInstall ? "" : "hidden"}><span class="tile">${ic("dl")}</span><span><b>Pasang aplikasi</b><small>Taruh di layar utama HP supaya mudah dibuka</small></span><span class="go">${ic("go")}</span></button>
+  </div>
   <p class="note">Bisa dipakai walau tidak ada sinyal. Data disimpan dulu di HP, lalu terkirim sendiri saat ada sinyal.</p>`);
   const ib = $("#installBtn");
   ib.onclick = async () => { if (deferredInstall) { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; ib.hidden = true; } };
@@ -872,7 +874,7 @@ function vMasuk(pesan) {
   const items = list.map(a => {
     const id = aidOf(a), sudah = getM(id).kar[t] !== undefined;
     const ket = [a.no_hp || (a.email ? "Akun lama (Gmail)" : ""), sudah ? "sudah mengisi hari ini" : ""].filter(Boolean).join(" · ");
-    return `<button type="button" class="role akun" data-act="pilih" data-id="${esc(id)}"><span class="tile">${ic(sudah ? "check" : "store")}</span><span><b>${esc(labelAkun(a))}</b><small>${esc(ket)}</small></span><span class="go">${ic("go")}</span></button>`;
+    return `<button type="button" class="role akun" data-act="pilih" data-id="${esc(id)}"><span class="tile${sudah ? " ok" : ""}">${ic(sudah ? "check" : "store")}</span><span><b>${esc(labelAkun(a))}</b><small>${esc(ket)}</small></span><span class="go">${ic("go")}</span></button>`;
   }).join("");
   const drafs = dd.map(d => `<button type="button" class="role akun" data-act="daftar" data-hp="${esc(d.hp)}"><span class="tile">${ic("store")}</span><span><b>${esc(d.nama || "Usaha baru")}</b><small>${esc(d.hp)} · pendaftaran belum selesai</small></span><span class="go">${ic("go")}</span></button>`).join("");
   const ada = list.length || dd.length;
@@ -1062,9 +1064,9 @@ function vPengunjung() {
 }
 function confettiHtml() {
   if (LITE) return "";
-  const cols = ["#c8102e", "#f58220", "#0a5ca8", "#15803d", "#ff5c6c", "#fbbf24"];
+  const cols = ["#c8102e", "#e8475c", "#c7c7cc", "#ff9aa8", "#a50d25", "#e5e5ea"];   // merah putih
   let s = "";
-  for (let i = 0; i < 24; i++) s += `<i style="--x:${Math.round(Math.random() * 100)}%;--c:${cols[i % 6]};--d:${(Math.random() * 0.5).toFixed(2)}s;--dx:${Math.round(Math.random() * 160 - 80)}px;--r:${Math.round(Math.random() * 540 - 270)}deg"></i>`;
+  for (let i = 0; i < 18; i++) s += `<i style="--x:${Math.round(Math.random() * 100)}%;--c:${cols[i % 6]};--d:${(Math.random() * 0.5).toFixed(2)}s;--dx:${Math.round(Math.random() * 160 - 80)}px;--r:${Math.round(Math.random() * 540 - 270)}deg"></i>`;
   return `<div class="confetti" aria-hidden="true">${s}</div>`;
 }
 function doneHtml(role, already) {
@@ -1252,6 +1254,9 @@ else if (!location.hash && akun) history.replaceState(null, "", location.pathnam
 /* ---------- Mulai ---------- */
 function setHH() { const t = $("#top"); if (t) document.documentElement.style.setProperty("--hh", t.offsetHeight + "px"); }
 addEventListener("resize", setHH); addEventListener("load", setHH); setHH();
+// header beranda transparan di atas, muncul (kaca) begitu halaman digulir
+const cekGulir = () => document.body.classList.toggle("scrolled", (window.scrollY || 0) > 8);
+addEventListener("scroll", cekGulir, { passive: true }); cekGulir();
 if (window.ResizeObserver && $("#top")) new ResizeObserver(setHH).observe($("#top"));   // tinggi header berubah saat tombol "belum terkirim" muncul
 // Data usaha yang sempat ditolak karena masalah pengiriman (server atau berkas aplikasi versi lama, mis. "email tidak valid"
 // sebelum Apps Script diperbarui): buka lagi agar terkirim otomatis.
