@@ -6,5 +6,8 @@ self.APP_CONFIG = {
   // mewawancarai banyak pengunjung dengan satu perangkat (server ikut menerima semuanya, tanpa batas).
   BATAS_PENGUNJUNG_PER_HARI: true,
   // URL publik aplikasi untuk QR Code. Kosongkan = otomatis memakai alamat halaman saat ini.
-  PUBLIC_URL: ""
+  PUBLIC_URL: "",
+  // Jadwal acara untuk penanda "Hari ke-..." di bagian bawah layar (format TAHUN-BULAN-TANGGAL).
+  ACARA_MULAI: "2026-12-01",
+  ACARA_SELESAI: "2026-12-10"
 };

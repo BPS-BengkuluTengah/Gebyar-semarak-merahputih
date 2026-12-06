@@ -669,7 +669,21 @@ function muatUlangBilaAman(pindah) {   // pindah: pengguna sedang meninggalkan l
 function cekPembaruan() { try { navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => { }); } catch (e) { /* abaikan */ } }
 addEventListener("online", () => { failRounds = 0; updStatus(); sync(); regSync(); });
 addEventListener("offline", updStatus);
+function tampilHariKe() {
+  const el = document.getElementById("hariKe"), C = self.APP_CONFIG || {};
+  if (!el || !C.ACARA_MULAI || !C.ACARA_SELESAI) return;
+  const tgl = t => { const [y, m, d] = t.split("-").map(Number); return Date.UTC(y, m - 1, d); };
+  const n = new Date(), kini = Date.UTC(n.getFullYear(), n.getMonth(), n.getDate());
+  const mulai = tgl(C.ACARA_MULAI), total = Math.round((tgl(C.ACARA_SELESAI) - mulai) / 864e5) + 1;
+  const ke = Math.round((kini - mulai) / 864e5) + 1;
+  if (ke < 1) { const sisa = 1 - ke; el.textContent = sisa === 1 ? "Acara dimulai besok" : "Acara dimulai " + sisa + " hari lagi"; }
+  else if (ke > total) el.textContent = "Acara telah selesai. Terima kasih";
+  else { el.innerHTML = "<span>Pelaksanaan hari ke-<b>" + ke + "</b> dari " + total + "</span>" + '<i aria-hidden="true"></i>'; el.querySelector("i").style.setProperty("--p", Math.round(ke / total * 100) + "%"); }
+  el.hidden = false;
+}
+tampilHariKe();
 document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) tampilHariKe();
   if (document.hidden) { flushDraft(); return; }
   if (muatUlangBilaAman()) return;
   if ("serviceWorker" in navigator) cekPembaruan();

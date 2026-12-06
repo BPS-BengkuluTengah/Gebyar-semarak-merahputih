@@ -85,7 +85,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;z-index:25;height:ca
 body[data-view=home]::before{display:none}
 main{flex:1;width:100%;max-width:calc(var(--w) + 2 * var(--pad));margin:0 auto;padding:16px var(--pad) 48px}
 body[data-screen=form] main{padding-bottom:180px}
-.foot{text-align:center;font-size:12px;line-height:1.5;color:var(--mut);padding:0 var(--pad) calc(24px + env(safe-area-inset-bottom))}
+.foot{text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;font-size:12px;line-height:1.5;color:var(--mut);padding:0 var(--pad) calc(24px + env(safe-area-inset-bottom))}
 
 /* ---------- animasi masuk ---------- */
 .enter>*{animation:rise .6s var(--ease) both;animation-delay:calc(min(var(--i,0),8) * 45ms)}
@@ -446,3 +446,9 @@ input,select,textarea{scroll-margin-block:130px}
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important}
   .confetti{display:none}
 }
+
+/* penanda hari pelaksanaan di footer */
+.hk{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:#fff;box-shadow:0 0 0 .5px rgba(0,0,0,.07),0 6px 16px -8px rgba(208,17,47,.3);font-size:13px;font-weight:600;color:var(--ink2)}
+.hk b{color:var(--red);font-weight:700}
+.hk i{display:block;width:44px;height:4px;border-radius:4px;background:rgba(208,17,47,.14);overflow:hidden;font-style:normal}
+.hk i::before{content:"";display:block;height:100%;width:var(--p,0%);border-radius:inherit;background:var(--red)}
