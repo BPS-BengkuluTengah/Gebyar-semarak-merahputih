@@ -764,14 +764,14 @@ function vHome() {
   screen = "home";
   setView(`
   <section class="hero">
-    <img src="assets/logo-mark.png" alt="Logo BPS" width="244" height="186">
+    <div class="appicon"><img src="assets/logo-mark.png" alt="Logo BPS" width="244" height="186"></div>
     <div class="org">BPS Kabupaten Bengkulu Tengah</div>
     <h1>Gebyar Semarak <em>Merah Putih</em></h1>
     <p>Survei dampak ekonomi Bazar UMKM dan Kuliner.</p>
     <ul class="pills"><li class="pill">${ic("bolt")} Bisa offline</li><li class="pill">${ic("pin")} Lokasi otomatis</li><li class="pill">${ic("shield")} Sekali sehari</li></ul>
   </section>
   <h2 class="cap">Pilih sesuai peran Anda</h2>
-  <div class="roles">
+  <div class="roles big">
     <button class="role" data-go="pelaku-usaha"><span class="tile">${ic("store")}</span><span><b>Pelaku usaha</b><small>Untuk pemilik usaha atau stan di bazar</small></span><span class="go">${ic("go")}</span></button>
     <button class="role" data-go="pengunjung"><span class="tile">${ic("users")}</span><span><b>Pengunjung</b><small>Untuk yang datang ke bazar</small></span><span class="go">${ic("go")}</span></button>
   </div>
@@ -1254,9 +1254,6 @@ else if (!location.hash && akun) history.replaceState(null, "", location.pathnam
 /* ---------- Mulai ---------- */
 function setHH() { const t = $("#top"); if (t) document.documentElement.style.setProperty("--hh", t.offsetHeight + "px"); }
 addEventListener("resize", setHH); addEventListener("load", setHH); setHH();
-// header beranda transparan di atas, muncul (kaca) begitu halaman digulir
-const cekGulir = () => document.body.classList.toggle("scrolled", (window.scrollY || 0) > 8);
-addEventListener("scroll", cekGulir, { passive: true }); cekGulir();
 if (window.ResizeObserver && $("#top")) new ResizeObserver(setHH).observe($("#top"));   // tinggi header berubah saat tombol "belum terkirim" muncul
 // Data usaha yang sempat ditolak karena masalah pengiriman (server atau berkas aplikasi versi lama, mis. "email tidak valid"
 // sebelum Apps Script diperbarui): buka lagi agar terkirim otomatis.
