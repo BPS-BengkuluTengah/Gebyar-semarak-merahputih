@@ -764,11 +764,10 @@ function vHome() {
   screen = "home";
   setView(`
   <section class="hero">
-    <div class="appicon"><img src="assets/logo-mark.png" alt="Logo BPS" width="244" height="186"></div>
+    <div class="logos"><div class="appicon a1"><img src="assets/logo-mark.png" alt="Logo BPS" width="244" height="186"></div><i class="lsep" aria-hidden="true"></i><div class="appicon a2 pemkab"><img src="assets/logo-pemkab.png" alt="Logo Pemerintah Kabupaten Bengkulu Tengah" width="228" height="300"></div></div>
     <div class="org">BPS Kabupaten Bengkulu Tengah</div>
     <h1>Gebyar Semarak <em>Merah Putih</em></h1>
     <p>Survei dampak ekonomi Bazar UMKM dan Kuliner.</p>
-    <ul class="pills"><li class="pill">${ic("bolt")} Bisa offline</li><li class="pill">${ic("pin")} Lokasi otomatis</li><li class="pill">${ic("shield")} Sekali sehari</li></ul>
   </section>
   <h2 class="cap">Pilih sesuai peran Anda</h2>
   <div class="roles big">
@@ -778,8 +777,7 @@ function vHome() {
   <div class="roles">
     <button class="role pandu-btn" data-go="panduan"><span class="tile">${ic("help")}</span><span><b>Cara mengisi</b><small>Panduan singkat, langkah demi langkah</small></span><span class="go">${ic("go")}</span></button>
     <button class="role inst" id="installBtn" ${deferredInstall ? "" : "hidden"}><span class="tile">${ic("dl")}</span><span><b>Pasang aplikasi</b><small>Taruh di layar utama HP supaya mudah dibuka</small></span><span class="go">${ic("go")}</span></button>
-  </div>
-  <p class="note">Bisa dipakai walau tidak ada sinyal. Data disimpan dulu di HP, lalu terkirim sendiri saat ada sinyal.</p>`);
+  </div>`);
   const ib = $("#installBtn");
   ib.onclick = async () => { if (deferredInstall) { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; ib.hidden = true; } };
   if (!deferredInstall && /iphone|ipad/i.test(navigator.userAgent) && !navigator.standalone) {

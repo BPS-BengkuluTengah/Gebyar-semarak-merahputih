@@ -4,8 +4,8 @@
    Huruf: SF di perangkat Apple, Inter (disimpan di aplikasi) di Android dan Windows.
    Mode ringan (.lite) otomatis untuk HP lemah atau "kurangi gerakan": tanpa blur dan tanpa animasi besar. */
 
-@font-face{font-family:"InterVar";font-style:normal;font-weight:100 900;font-display:swap;
-  src:url(../assets/fonts/inter-var.woff2) format("woff2-variations"),url(../assets/fonts/inter-var.woff2) format("woff2");
+@font-face{font-family:"Jakarta";font-style:normal;font-weight:200 800;font-display:swap;
+  src:url(../assets/fonts/jakarta-var.woff2) format("woff2-variations"),url(../assets/fonts/jakarta-var.woff2) format("woff2");
   unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 
 :root{
@@ -23,15 +23,13 @@
   --g-blur:blur(24px) saturate(190%);
   --ease:cubic-bezier(.25,.8,.25,1);--spring:cubic-bezier(.34,1.4,.5,1);
   --hh:52px;--w:600px;--pad:20px;
-  --sans:"InterVar","Segoe UI Variable Text","Segoe UI",Roboto,"Helvetica Neue",Arial,system-ui,sans-serif;
+  --sans:"Jakarta","Segoe UI Variable Text","Segoe UI",Roboto,"Helvetica Neue",Arial,system-ui,sans-serif;
 }
-/* perangkat Apple: pakai huruf SF bawaan */
-html.apple{--sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","InterVar","Helvetica Neue",Arial,system-ui,sans-serif}
 @media(max-width:360px){:root{--pad:14px}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-behavior:smooth;background:var(--bg)}
-body{margin:0;font:17px/1.47 var(--sans);letter-spacing:-.012em;font-optical-sizing:auto;color:var(--ink);background:transparent;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;overflow-x:hidden;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:17px/1.47 var(--sans);letter-spacing:-.005em;font-optical-sizing:auto;color:var(--ink);background:transparent;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;overflow-x:hidden;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-tap-highlight-color:transparent}
 button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
 :focus-visible{outline:3px solid rgba(10,108,255,.5);outline-offset:2px}
 svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -57,17 +55,20 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 .tb span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .status{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px;font-size:13px;font-weight:500;color:var(--mut);min-width:0;flex:0 0 auto;max-width:66%;padding-right:6px}
 #netTxt{white-space:nowrap}
-.dot{position:relative;width:8px;height:8px;border-radius:50%;background:var(--green);color:var(--green);flex:none;box-shadow:0 0 0 3px rgba(47,179,80,.16)}
-.offline .dot{background:var(--orange);color:var(--orange);box-shadow:0 0 0 3px rgba(255,149,0,.18)}
-body[data-sync=on] .dot{background:var(--blue);color:var(--blue);box-shadow:0 0 0 3px rgba(10,108,255,.16)}
+/* indikator koneksi: kapsul berwarna dengan titik berdenyut */
+.net{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:0 12px 0 10px;border-radius:999px;background:rgba(47,179,80,.12);color:#157a33;font-size:13px;font-weight:600;letter-spacing:-.005em;white-space:nowrap;transition:background .3s,color .3s}
+.dot{position:relative;width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.dot::after{content:"";position:absolute;inset:0;border-radius:50%;background:currentColor;animation:ping 2.4s cubic-bezier(0,0,.2,1) infinite}
+.offline .net{background:rgba(255,149,0,.15);color:#a35a00}
+body[data-sync=on] .net{background:rgba(10,108,255,.12);color:#0057d6}
 .chip{border:0;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;line-height:1.2;cursor:pointer;background:rgba(255,149,0,.16);color:var(--warn);transition:transform .2s var(--ease)}
 .chip:active{transform:scale(.95)}
 .chip.bump{animation:bump .4s var(--ease)}
 .chip.upd{background:rgba(10,108,255,.13);color:#0057d6}
 /* beranda: header menghilang, hanya kapsul status di kanan */
-body[data-view=home] .top{background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;justify-content:flex-end;padding-right:0}
+body[data-view=home] .top{position:relative;top:auto;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;justify-content:flex-end;padding-right:0}
 body[data-view=home] .tb{display:none}
-body[data-view=home] .status{min-height:36px;padding:6px 14px 6px 12px;border-radius:999px;background:var(--g-bg);box-shadow:var(--g-sh)}
+body[data-view=home] .status{padding:4px;border-radius:999px;background:var(--g-bg);box-shadow:var(--g-sh)}
 
 /* ---------- banner jaringan ---------- */
 .netbar{position:sticky;top:calc(var(--hh) + 16px + env(safe-area-inset-top));z-index:29;width:calc(100% - 2 * var(--pad) + 8px);max-width:calc(var(--w) + 8px);margin:0 auto;overflow:hidden;max-height:0;opacity:0;transform:translateY(-8px) scale(.98);pointer-events:none;transition:max-height .4s var(--ease),opacity .25s,transform .4s var(--spring),margin-top .3s}
@@ -96,14 +97,19 @@ body[data-screen=form] main{padding-bottom:180px}
 .appicon{position:relative;width:88px;height:88px;border-radius:24px;display:grid;place-items:center;margin:0 0 18px;background:linear-gradient(180deg,#fff,#f7f7f9);
   box-shadow:inset 0 1px 0 #fff,0 0 0 .5px rgba(0,0,0,.06),0 18px 36px -12px rgba(208,17,47,.4),0 4px 10px rgba(0,0,0,.06)}
 .appicon img{width:60px;height:auto;display:block}
+/* dua logo berdampingan: masuk dari kiri dan kanan, lalu melayang pelan bergantian dengan kilau kaca */
+.logos{display:flex;align-items:center;justify-content:center;gap:14px;margin:0 0 18px}
+.logos .appicon{margin:0;overflow:hidden}
+.appicon.pemkab img{width:auto;height:66px}
+.lsep{width:1px;height:40px;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.16),rgba(0,0,0,0));animation:fade .6s .5s both}
+.appicon::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.75) 50%,transparent 65%);transform:translateX(-120%);animation:shine 5.5s 1.4s ease-in-out infinite}
+.a2::after{animation-delay:2.1s}
+.a1{animation:logoInL .9s var(--spring) both,float 6s 1s ease-in-out infinite}
+.a2{animation:logoInR .9s .08s var(--spring) both,float 6s 1.9s ease-in-out infinite}
 .hero .org{font-size:15px;font-weight:600;line-height:1.3;color:var(--mut);letter-spacing:-.01em}
 .hero h1{margin:8px 0 14px;font-size:clamp(36px,10.4vw,74px);font-weight:700;line-height:1.04;letter-spacing:-.03em;text-wrap:balance}
 .hero h1 em{display:block;font-style:normal;padding-bottom:.06em;color:var(--red);background:linear-gradient(100deg,#ff4062 0%,#d0112f 46%,#8f0a22 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-.hero p{margin:0;color:var(--ink2);max-width:28ch;font-size:clamp(18px,4.8vw,22px);line-height:1.38;letter-spacing:-.018em;text-wrap:balance}
-.pills{display:grid;grid-template-columns:repeat(3,1fr);width:100%;max-width:420px;margin:26px 0 0;padding:12px 4px;list-style:none;border-radius:22px;background:rgba(255,255,255,.62);box-shadow:inset 0 1px 0 #fff,0 0 0 .5px rgba(0,0,0,.05),0 6px 20px -10px rgba(20,20,30,.12)}
-.pill{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 6px;font-size:13.5px;font-weight:500;line-height:1.25;color:var(--ink2)}
-.pill+.pill::before{content:"";position:absolute;left:0;top:6px;bottom:6px;border-left:.5px solid var(--sep)}
-.pill svg{width:22px;height:22px;color:var(--red);stroke-width:1.8}
+.hero p{margin:0;color:var(--ink2);max-width:28ch;font-size:clamp(18px,4.8vw,22px);line-height:1.38;letter-spacing:-.008em;text-wrap:balance}
 h2.cap{margin:36px 6px 12px;font-size:15px;font-weight:600;line-height:1.3;color:var(--mut);letter-spacing:-.01em}
 
 /* kartu peran (bento) */
@@ -117,7 +123,7 @@ h2.cap+.roles{margin-top:0}
 .role.pandu-btn .tile{background:linear-gradient(160deg,#ffb340,#ff8a00 70%);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 14px -6px rgba(255,138,0,.6)}
 .role.inst .tile,.role .tile.ok{background:linear-gradient(160deg,#4cd571,#24a148 70%);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 14px -6px rgba(36,161,72,.6)}
 .role>span:nth-child(2){min-width:0;flex:1}
-.role b{display:block;font-size:17px;font-weight:600;line-height:1.3;letter-spacing:-.018em}
+.role b{display:block;font-size:17px;font-weight:600;line-height:1.3;letter-spacing:-.008em}
 .role small{display:block;margin-top:2px;color:var(--mut);font-size:15px;line-height:1.35}
 .role .go{margin-left:auto;color:var(--faint);display:grid;place-items:center;transition:transform .25s var(--ease),background .25s,color .25s}
 .role .go svg{width:17px;height:17px;stroke-width:2.5}
@@ -129,10 +135,10 @@ h2.cap+.roles{margin-top:0}
 .roles.big .role::after{display:none}
 .roles.big .role::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(140% 110% at 100% 0%,rgba(208,17,47,.07),rgba(208,17,47,0) 60%)}
 .roles.big .role[data-go=pengunjung]::before{background:radial-gradient(140% 110% at 100% 0%,rgba(10,108,255,.07),rgba(10,108,255,0) 60%)}
-.roles.big .role>*{position:relative}
+.roles.big .role>*:not(.ripple){position:relative}
 .roles.big .tile{width:56px;height:56px;border-radius:16px}
 .roles.big .tile svg{width:28px;height:28px}
-.roles.big b{font-size:20px;letter-spacing:-.022em}
+.roles.big b{font-size:20px;letter-spacing:-.012em}
 .roles.big small{font-size:15px}
 .roles.big .go{width:36px;height:36px;border-radius:50%;background:var(--fill);color:var(--ink2)}
 .roles.big .role:active{transform:scale(.98);background:var(--card)}
@@ -158,7 +164,7 @@ body[data-view=home] .note{text-align:center;margin:24px auto 0;max-width:36ch;t
 .who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lnk{display:inline-flex;align-items:center;min-height:34px;padding:0 14px;border:0;border-radius:999px;background:var(--red-t);color:var(--red);font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;transition:transform .2s var(--ease),background .2s}
 .lnk:active{transform:scale(.96)}
-.ph h1{margin:0;font-size:clamp(30px,8.6vw,40px);font-weight:700;line-height:1.1;letter-spacing:-.026em;outline:none;text-wrap:balance}
+.ph h1{margin:0;font-size:clamp(30px,8.6vw,40px);font-weight:700;line-height:1.1;letter-spacing:-.016em;outline:none;text-wrap:balance}
 .ph p{margin:10px 0 0;color:var(--ink2);font-size:17px;line-height:1.45}
 .steps{display:flex;gap:6px;margin:24px 0 8px}
 .steps i{position:relative;overflow:hidden;flex:1;height:6px;border-radius:6px;background:rgba(0,0,0,.07)}
@@ -177,12 +183,12 @@ body[data-view=home] .note{text-align:center;margin:24px auto 0;max-width:36ch;t
 
 /* kartu seksi */
 .grp{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:22px 20px 8px;margin-top:14px}
-h3.sec{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 18px;font-size:21px;font-weight:700;line-height:1.2;letter-spacing:-.026em;color:var(--ink)}
+h3.sec{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 18px;font-size:21px;font-weight:700;line-height:1.2;letter-spacing:-.012em;color:var(--ink)}
 .gc{width:26px;height:26px;flex:none;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--fill2);color:transparent;transition:background .3s,border-color .3s,color .3s,box-shadow .3s}
 .gc svg{width:14px;height:14px;stroke-width:3.2}
 .grp.complete .gc{background:var(--green);border-color:var(--green);color:#fff;box-shadow:0 4px 10px -3px rgba(47,179,80,.6);animation:pop .5s var(--spring)}
 h1:focus,h1:focus-visible{outline:none}
-h4.sub{margin:22px 0 12px;padding-top:18px;border-top:.5px solid var(--sep);font-size:17px;font-weight:600;line-height:1.3;letter-spacing:-.018em;color:var(--ink)}
+h4.sub{margin:22px 0 12px;padding-top:18px;border-top:.5px solid var(--sep);font-size:17px;font-weight:600;line-height:1.3;letter-spacing:-.008em;color:var(--ink)}
 h3.sec+h4.sub{margin-top:0;padding-top:0;border-top:0}
 
 label.f,div.f{display:block;margin-bottom:20px;font-size:16px;font-weight:600;line-height:1.35;color:var(--ink);letter-spacing:-.014em}
@@ -247,7 +253,7 @@ input,select,textarea{scroll-margin-block:130px}
 .btn.busy::before{content:"";width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;animation:sp .7s linear infinite}
 .btn.sec{background:rgba(255,255,255,.78);color:var(--ink);box-shadow:inset 0 1px 0 #fff,0 0 0 .5px rgba(0,0,0,.07),0 8px 20px -12px rgba(20,20,30,.25)}
 .done .btn.sec,.sheet .btn.sec,.ingat .btn.sec{background:var(--fill);box-shadow:inset 0 0 0 1px rgba(0,0,0,.03)}
-.ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.35);transform:scale(0);animation:rip .6s ease-out forwards;pointer-events:none}
+.ripple{position:absolute!important;border-radius:50%;background:rgba(255,255,255,.35);transform:scale(0);animation:rip .6s ease-out forwards;pointer-events:none}
 .btn.sec .ripple,.role .ripple{background:rgba(0,0,0,.06)}
 
 /* ---------- sheet konfirmasi: panel kaca melayang ---------- */
@@ -277,7 +283,7 @@ input,select,textarea{scroll-margin-block:130px}
 .qrp>div:last-child{min-width:0}
 .qrp .q{width:124px;height:124px;flex:none;cursor:zoom-in;padding:9px;background:#fff;border-radius:18px;box-shadow:inset 0 0 0 1px var(--sep)}
 .qrp .q svg{width:100%;height:100%;display:block}
-.qrp b{display:block;font-size:17px;font-weight:600;line-height:1.3;letter-spacing:-.018em}
+.qrp b{display:block;font-size:17px;font-weight:600;line-height:1.3;letter-spacing:-.008em}
 .qrp p{margin:4px 0 0;font-size:15px;line-height:1.4;color:var(--mut)}
 .qrp small{display:block;margin-top:6px;font-size:12px;color:var(--faint);overflow-wrap:anywhere}
 .qrp .qa{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
@@ -321,7 +327,7 @@ input,select,textarea{scroll-margin-block:130px}
 .pand{margin-top:22px;background:var(--card);border-radius:var(--r);box-shadow:var(--sh);overflow:hidden}
 .pand details{position:relative}
 .pand details+details::before{content:"";position:absolute;top:0;left:20px;right:0;border-top:.5px solid var(--sep)}
-.pand summary{list-style:none;cursor:pointer;min-height:60px;padding:18px 54px 18px 20px;position:relative;font-weight:600;font-size:17px;line-height:1.35;letter-spacing:-.018em}
+.pand summary{list-style:none;cursor:pointer;min-height:60px;padding:18px 54px 18px 20px;position:relative;font-weight:600;font-size:17px;line-height:1.35;letter-spacing:-.008em}
 .pand summary::-webkit-details-marker{display:none}
 .pand summary:active{background:var(--fill)}
 .pand summary::after{content:"";position:absolute;right:20px;top:50%;width:26px;height:26px;margin-top:-13px;border-radius:50%;background:var(--fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%233a3a3c' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center/13px no-repeat;transition:transform .3s var(--ease),background-color .2s}
@@ -342,7 +348,7 @@ input,select,textarea{scroll-margin-block:130px}
 .ingat .tile{width:42px;height:42px;border-radius:12px;color:#fff;display:grid;place-items:center;flex:none;background:linear-gradient(160deg,#ffb340,#ff8a00 70%);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 14px -6px rgba(255,138,0,.6)}
 .ingat .tile svg{width:21px;height:21px}
 .ingat>div{min-width:0;flex:1}
-.ingat b{display:block;font-size:17px;font-weight:600;line-height:1.3;letter-spacing:-.018em}
+.ingat b{display:block;font-size:17px;font-weight:600;line-height:1.3;letter-spacing:-.008em}
 .ingat p{margin:4px 0 0;font-size:15px;line-height:1.4;max-width:none;animation:none;text-align:left;color:var(--mut)}
 .ingat .qa{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .ingat .qa .btn{margin-top:0;width:auto;flex:1 1 140px;min-height:46px;padding:10px 16px;font-size:16px}
@@ -359,6 +365,11 @@ input,select,textarea{scroll-margin-block:130px}
 @keyframes pop{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}
 @keyframes draw{to{stroke-dashoffset:0}}
 @keyframes shake{0%,100%{transform:none}25%{transform:translateX(-5px)}50%{transform:translateX(4px)}75%{transform:translateX(-2px)}}
+@keyframes ping{0%{transform:scale(1);opacity:.6}80%,100%{transform:scale(2.6);opacity:0}}
+@keyframes logoInL{from{opacity:0;transform:translateX(26px) scale(.7) rotate(-8deg)}to{opacity:1;transform:none}}
+@keyframes logoInR{from{opacity:0;transform:translateX(-26px) scale(.7) rotate(8deg)}to{opacity:1;transform:none}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes shine{0%,62%{transform:translateX(-120%)}82%,100%{transform:translateX(120%)}}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
 @keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.12)}100%{transform:scale(1)}}
 @keyframes fillx{from{transform:scaleX(0)}to{transform:scaleX(1)}}
@@ -373,6 +384,7 @@ input,select,textarea{scroll-margin-block:130px}
   .hero{padding-top:44px}
   .appicon{width:96px;height:96px;border-radius:26px}
   .appicon img{width:66px}
+  .appicon.pemkab img{width:auto;height:72px}
   .roles.big{grid-template-columns:1fr 1fr}
   .roles.big .role{flex-direction:column;align-items:flex-start;gap:0;padding:22px 22px 24px}
   .roles.big .role>span:nth-child(2){margin-top:22px;flex:none}
@@ -407,7 +419,6 @@ input,select,textarea{scroll-margin-block:130px}
   .sheet .acts #sheetOk{order:-1}
   .roles.big .role{padding:18px 14px 18px 16px;gap:14px}
   .roles.big .tile{width:50px;height:50px;border-radius:14px}
-  .pill{font-size:12.5px}
 }
 
 /* ---------- kaca tidak tersedia / dikurangi ---------- */
@@ -424,6 +435,8 @@ input,select,textarea{scroll-margin-block:130px}
 .lite .aurora i,.lite .enter>*,.lite .enter .grp,.lite .ring .disc,.lite .ring path,.lite .done h2,.lite .done p{animation:none}
 .lite .ring path{stroke-dashoffset:0}
 .lite .confetti{display:none}
+.lite .a1,.lite .a2,.lite .lsep,.lite .appicon::after{animation:none}
+.lite .dot::after{animation:none;display:none}
 .lite .top,.lite .bar-in,.lite .sheet,.lite .netbar>div,.lite #toast,.lite .back,.lite body[data-view=home] .status{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 .lite .top,.lite .bar-in,.lite .netbar>div,.lite .back,.lite body[data-view=home] .status{background:var(--g-solid)}
 .lite body[data-view=home] .top{background:none}
