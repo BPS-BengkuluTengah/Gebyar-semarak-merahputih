@@ -8,7 +8,8 @@
  *       - menambah kolom baru di sebelah kanan (kode usaha dan wilayah baku),
  *       - mengisi kolom baru itu untuk data lama,
  *       - membuat sheet Rekap_Harian dan Dashboard,
- *       - memasang pembaruan otomatis rekap dan dashboard tiap 10 menit.
+ *       - membuat sheet Peta_Lokasi (peta sebaran stan + peta satelit diperbesar per usaha),
+ *       - memasang pembaruan otomatis rekap, dashboard, dan peta tiap 10 menit.
  *  3. Terapkan > Kelola deployment > ikon pensil > Versi: Versi baru > Terapkan. URL aplikasi web tetap sama.
  *  Cek: buka URL /exec di browser, harus tampil "v":5.
  *
@@ -43,7 +44,7 @@ var SHEETS = {
 var COMMON = ['id', 'kunci', 'diterima', 'tanggal', 'waktu_input', 'email', 'perangkat', 'lat', 'lng', 'akurasi_m'];
 var TURUNAN = ['kode_usaha', 'asal_kabupaten_baku', 'dom_kabupaten_baku', 'dom_kecamatan_baku'];   // selalu dihitung server
 var MAX_BODY = 30000;
-var REKAP = 'Rekap_Harian', DASH = 'Dashboard';
+var REKAP = 'Rekap_Harian', DASH = 'Dashboard', PETA = 'Peta_Lokasi';
 
 /* ===================== Menerima data ===================== */
 function doPost(e) {
@@ -435,7 +436,7 @@ function pasangPemicu_() {
 }
 /** Rekap_Harian dan Dashboard di depan, lalu sheet data. */
 function urutkanSheet_() {
-  var ss = SpreadsheetApp.getActive(), urut = [DASH, REKAP];
+  var ss = SpreadsheetApp.getActive(), urut = [DASH, REKAP, PETA];
   for (var i = urut.length - 1; i >= 0; i--) {
     var sh = ss.getSheetByName(urut[i]);
     if (sh) { ss.setActiveSheet(sh); ss.moveActiveSheet(1); }
@@ -568,6 +569,7 @@ function perbaruiSemua_() {
   var ix = indeks_();
   try { tulisRekap_(ix); } catch (x) { err.push('rekap: ' + x); }
   try { tulisDashboard_(ix); } catch (x) { err.push('dashboard: ' + x); }
+  try { tulisPeta_(ix); } catch (x) { err.push('peta: ' + x); }
   p.setProperty('hari_rekap', hariIni_());
   if (err.length) { try { logError_('Pembaruan rekap/dashboard: ' + err.join(' | '), ''); } catch (y) {} }
   return err;
@@ -590,6 +592,131 @@ function waUrl_(u) {
   var pesan = 'Halo, Bapak/Ibu ' + (u.nama_pelaku || '') + '. Kami dari BPS Bengkulu Tengah mau mengingatkan, data usaha ' +
     (u.nama_usaha || '') + ' untuk hari ini belum diisi. Bisa diisi lewat tautan ini ya: ' + APP_URL + '#pelaku-usaha\n\nCukup sebentar saja. Terima kasih banyak.';
   return 'https://wa.me/62' + hp.slice(1) + '?text=' + encodeURIComponent(pesan);
+}
+
+/* ===================== Peta lokasi ===================== */
+/**
+ * Sheet Peta_Lokasi: peta sebaran semua stan di atas, lalu satu baris per usaha berisi peta satelit yang diperbesar
+ * di titik stannya dan tautan Buka di Google Maps. Lokasi yang dipakai adalah yang paling akurat dari semua kiriman usaha itu.
+ * Gambar peta hanya dibuat ulang bila titiknya berubah, jadi pembaruan tiap 10 menit tetap ringan.
+ */
+var PETA_MAKS_BARU = 60;   // batas gambar baru per pembaruan; sisanya menyusul di pembaruan berikutnya
+function perbaruiPeta() {
+  var hasil = tulisPeta_(indeks_());
+  toast_('Peta lokasi diperbarui: ' + hasil.titik + ' usaha punya titik lokasi' + (hasil.gagal ? ', ' + hasil.gagal + ' gambar peta gagal dibuat (coba lagi nanti)' : '') + '.');
+}
+function koord_(v) {
+  if (typeof v === 'number') return isFinite(v) ? v : NaN;
+  var s = unq_(v).replace(/\s/g, '').replace(',', '.');
+  return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
+}
+/** Titik terbaik (akurasi terkecil) per kode usaha dari sheet identitas dan karakteristik. */
+function lokasiUsaha_(ix) {
+  var best = {};
+  [ix.I, ix.K].forEach(function (T) {
+    if (!T) return;
+    var cK = T.col('kode_usaha'), cE = T.col('email'), cH = T.col('no_hp'), cN = T.col('nama_usaha'),
+        cLa = T.col('lat'), cLn = T.col('lng'), cA = T.col('akurasi_m'), cT = T.col('tanggal');
+    if (cLa < 0 || cLn < 0) return;
+    T.rows.forEach(function (v) {
+      var kode = cK >= 0 && validKode_(unq_(v[cK])) ? unq_(v[cK]) : '';
+      if (!kode && cE >= 0) kode = ix.byEmail[canon_(unq_(v[cE]))] || '';
+      if (!kode && cH >= 0 && cN >= 0 && unq_(v[cH])) kode = kodeUsaha_(unq_(v[cH]), unq_(v[cN]));
+      if (!kode || !ix.byKode[kode]) return;
+      var la = koord_(v[cLa]), ln = koord_(v[cLn]), a = cA >= 0 ? koord_(v[cA]) : NaN;
+      if (!isFinite(la) || !isFinite(ln) || Math.abs(la) > 90 || Math.abs(ln) > 180 || (la === 0 && ln === 0)) return;
+      if (!isFinite(a) || a < 0) a = 9999;
+      var b = best[kode];
+      if (!b || a <= b.acc) best[kode] = { lat: la, lng: ln, acc: Math.round(a), tgl: cT >= 0 ? fmt_(v[cT]) : '' };
+    });
+  });
+  return best;
+}
+function gambarPeta_(peta, judul) {
+  var blob = peta.getBlob();
+  var url = 'data:' + (blob.getContentType() || 'image/png') + ';base64,' + Utilities.base64Encode(blob.getBytes());
+  return SpreadsheetApp.newCellImage().setSourceUrl(url).setAltTextTitle(judul).build();
+}
+function petaTitik_(t, judul) {
+  var m = Maps.newStaticMap().setSize(600, 360).setMapType(Maps.StaticMap.Type.HYBRID).setZoom(t.acc <= 60 ? 19 : t.acc <= 200 ? 18 : 16)
+    .setCenter(t.lat, t.lng).setMarkerStyle(Maps.StaticMap.MarkerSize.MID, Maps.StaticMap.Color.RED, null).addMarker(t.lat, t.lng);
+  return gambarPeta_(m, judul);
+}
+var LABEL_PETA_ = '123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+/**
+ * Urutan baris tetap (usaha lama di baris yang sama, usaha baru di bawah) dan gambar hanya ditulis bila titiknya berubah,
+ * jadi sheet ini tidak pernah dikosongkan ulang dan gambar yang sudah ada tidak perlu dibuat lagi.
+ */
+function tulisPeta_(ix) {
+  var ss = SpreadsheetApp.getActive(), lok = lokasiUsaha_(ix), P = PropertiesService.getScriptProperties();
+  var MULAI = 7, NK = 9;   // baris pertama data; kolom 9 (tersembunyi) = titik yang dipakai gambar di kolom 5
+  var sh = ss.getSheetByName(PETA), baruDibuat = !sh;
+  if (!sh) sh = ss.insertSheet(PETA);
+  var lastR = sh.getLastRow(), lama = [];
+  if (lastR >= MULAI) lama = sh.getRange(MULAI, 1, lastR - MULAI + 1, NK).getValues().map(function (v) { return { kode: String(v[3]), tanda: String(v[8]) }; });
+  // urutan: usaha yang sudah ada di sheet tetap di barisnya, usaha baru ditambahkan di bawah
+  var urut = [], ada = {};
+  lama.forEach(function (o) { if (validKode_(o.kode) && lok[o.kode] && ix.byKode[o.kode] && !ada[o.kode]) { ada[o.kode] = 1; urut.push(o.kode); } });
+  ix.usaha.forEach(function (u) { if (lok[u.kode] && !ada[u.kode]) { ada[u.kode] = 1; urut.push(u.kode); } });
+  var tanpa = ix.usaha.length - urut.length;
+
+  if (baruDibuat || sh.getRange(6, 1).getValue() !== 'Label') {
+    sh.getRange(4, 1, 1, 8).merge();
+    sh.setRowHeight(4, 420);
+    sh.getRange(6, 1, 1, NK).setValues([['Label', 'Nama usaha', 'Pemilik', 'Kode usaha', 'Peta (diperbesar)', 'Akurasi', 'Tanggal titik', 'Google Maps', 'tanda']])
+      .setFontWeight('bold').setFontColor('#ffffff').setBackground('#c8102e');
+    [56, 170, 140, 100, 320, 120, 100, 90].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+    sh.hideColumns(NK);
+    P.setProperty('peta_umum', '');
+  }
+  judulLembar_(sh, 'Peta Lokasi Stan', 'Lokasi paling akurat dari kiriman tiap usaha. Ketuk "Buka" untuk melihat di Google Maps. Diperbarui ' + jamIni_() + '.');
+  sh.getRange(3, 1).setValue(urut.length + ' usaha punya titik lokasi' + (tanpa ? ', ' + tanpa + ' belum (lokasi tidak diizinkan di HP).' : '.')).setFontColor('#6b5f64');
+  sh.getRange(5, 1).setValue('Huruf/angka pada penanda di peta sebaran = kolom "Label". Titik dengan akurasi lebih dari 200 m tidak ikut di peta sebaran.').setFontColor('#6b5f64').setFontSize(9);
+  cukupBaris_(sh, MULAI + urut.length + 2);
+
+  var gagal = 0, baru = 0, label = {};
+  urut.forEach(function (k, i) { label[k] = i < LABEL_PETA_.length ? LABEL_PETA_.charAt(i) : ''; });
+
+  // peta sebaran: titik yang cukup akurat dan berada di sekitar area bazar
+  var akurat = urut.filter(function (k) { return lok[k].acc <= 200; });
+  if (akurat.length) {
+    var num = function (a, b) { return a - b; };
+    var las = akurat.map(function (k) { return lok[k].lat; }).sort(num), lns = akurat.map(function (k) { return lok[k].lng; }).sort(num);
+    var cLa = las[Math.floor(las.length / 2)], cLn = lns[Math.floor(lns.length / 2)];
+    akurat = akurat.filter(function (k) { return Math.abs(lok[k].lat - cLa) < 0.01 && Math.abs(lok[k].lng - cLn) < 0.01; });
+  }
+  var tandaUmum = akurat.map(function (k) { return label[k] + lok[k].lat + ',' + lok[k].lng; }).join('|');
+  if (P.getProperty('peta_umum') !== tandaUmum) {
+    if (!akurat.length) { sh.getRange(4, 1).setValue('Belum ada titik lokasi yang cukup akurat.'); P.setProperty('peta_umum', tandaUmum); }
+    else {
+      try {
+        var m = Maps.newStaticMap().setSize(640, 420).setMapType(Maps.StaticMap.Type.HYBRID);
+        akurat.forEach(function (k) { m.setMarkerStyle(Maps.StaticMap.MarkerSize.MID, Maps.StaticMap.Color.RED, label[k] || null).addMarker(lok[k].lat, lok[k].lng); });
+        sh.getRange(4, 1).setValue(gambarPeta_(m, 'Peta sebaran stan'));
+        P.setProperty('peta_umum', tandaUmum);
+      } catch (x) { gagal++; sh.getRange(4, 1).setValue('Peta sebaran belum bisa dibuat, dicoba lagi nanti. (' + x + ')'); }
+    }
+  }
+
+  urut.forEach(function (k, i) {
+    var u = ix.byKode[k], t = lok[k], r = MULAI + i, tanda = t.lat + ',' + t.lng, o = lama[i];
+    sh.getRange(r, 1, 1, 4).setValues([[label[k], u.nama_usaha, u.nama_pelaku, k]]);
+    sh.getRange(r, 6, 1, 2).setValues([['±' + t.acc + ' m' + (t.acc > 200 ? ' (kurang akurat)' : ''), t.tgl]]);
+    sh.getRange(r, 8).setRichTextValue(SpreadsheetApp.newRichTextValue().setText('Buka').setLinkUrl('https://www.google.com/maps?q=' + tanda).build());
+    if (o && o.kode === k && o.tanda === tanda) return;   // gambar di baris ini sudah sesuai
+    if (baru >= PETA_MAKS_BARU) { sh.getRange(r, 5).setValue('Menyusul…'); sh.getRange(r, 9).setValue(''); return; }
+    baru++;
+    try { sh.getRange(r, 5).setValue(petaTitik_(t, 'Lokasi ' + u.nama_usaha)); sh.getRange(r, 9).setValue(tanda); }
+    catch (x) { gagal++; sh.getRange(r, 5).setValue('Peta gagal dibuat, dicoba lagi nanti'); sh.getRange(r, 9).setValue(''); }
+  });
+  if (lastR >= MULAI + urut.length) sh.getRange(MULAI + urut.length, 1, lastR - MULAI - urut.length + 1, NK).clearContent();
+  if (urut.length) {
+    sh.setRowHeights(MULAI, urut.length, 190);
+    sh.getRange(MULAI, 1, urut.length, NK).setVerticalAlignment('middle');
+    sh.getRange(MULAI, 1, urut.length, 1).setHorizontalAlignment('center').setFontWeight('bold').setFontColor('#c8102e');
+  }
+  if (gagal) logError_('Peta lokasi: ' + gagal + ' gambar gagal dibuat', '');
+  return { titik: urut.length, gagal: gagal };
 }
 
 /** Sheet Rekap_Harian: semua usaha terdaftar, yang BELUM mengisi hari ini di atas, lengkap dengan nomor HP. */
@@ -1135,6 +1262,7 @@ function formatSheet_(sh) {
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('Gebyar')
     .addItem('Perbarui rekap & dashboard sekarang', 'perbaruiSekarang')
+    .addItem('Perbarui peta lokasi sekarang', 'perbaruiPeta')
     .addItem('Rapikan data lama (kode usaha & wilayah)', 'rapikanDataLama')
     .addItem('Rapikan tampilan tabel', 'rapikanTampilan')
     .addItem('Tampilkan kolom teknis', 'tampilkanKolomTeknis')

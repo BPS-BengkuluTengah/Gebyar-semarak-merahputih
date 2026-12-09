@@ -1,6 +1,6 @@
 importScripts("js/config.js", "js/core.js");
 
-const CACHE = "gsmp-v20";
+const CACHE = "gsmp-v21";
 const STATUS = "gsmp-status";   // ringkasan status dari halaman untuk pengingat harian (jangan dihapus saat pembaruan)
 const ASSETS = ["./", "index.html", "css/style.css", "js/app.js", "js/core.js", "js/config.js", "js/qrcode.js", "manifest.webmanifest",
   "assets/logo-bps.png", "assets/logo-mark.png", "assets/icon-192.png", "assets/icon-512.png", "assets/icon-maskable-512.png",

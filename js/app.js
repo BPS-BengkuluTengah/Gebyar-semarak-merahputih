@@ -502,8 +502,39 @@ async function startLoc() {
   box.className = "loc wait"; txt.textContent = "Mengambil lokasi otomatis…"; btn.hidden = true;
   loc = await getLoc(false);
   if (!$("#locTxt")) return;
-  if (loc) { box.className = "loc ok"; txt.textContent = `Lokasi tercatat (akurasi ±${loc.acc} m)`; btn.hidden = true; }
+  if (loc) { box.className = "loc ok"; txt.textContent = `Lokasi tercatat (akurasi ±${loc.acc} m)`; btn.hidden = true; petaMini(loc); }
   else { box.className = "loc bad"; txt.textContent = await locHelp(); btn.hidden = false; btn.onclick = startLoc; }
+}
+
+/* Peta kecil yang diperbesar di sekitar titik lokasi: ubin OpenStreetMap disusun sendiri (tanpa pustaka, ringan).
+   Tanpa internet ubin gagal dimuat, peta disembunyikan, lokasi tetap tercatat seperti biasa. */
+function petaMini(p) {
+  const box = $("#locBox"); if (!box || !p || !isFinite(p.lat) || !isFinite(p.lng)) return;
+  const lama = $("#petaMini"); if (lama) lama.remove();
+  const z = p.acc <= 60 ? 18 : p.acc <= 200 ? 17 : 16, n = 2 ** z, rad = p.lat * Math.PI / 180;
+  const x = (p.lng + 180) / 360 * n, y = (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * n;
+  const el = document.createElement("div");
+  el.className = "peta"; el.id = "petaMini";
+  const W = box.clientWidth || 320, ex = Math.ceil(W / 2 / 256), ey = 1;
+  const x0 = Math.floor(x) - ex, y0 = Math.floor(y) - ey;
+  let ubin = "";
+  for (let j = 0; j <= ey * 2; j++) for (let i = 0; i <= ex * 2; i++) {
+    const tx = ((x0 + i) % n + n) % n, ty = y0 + j;
+    if (ty < 0 || ty >= n) continue;
+    ubin += `<img alt="" draggable="false" style="left:${i * 256}px;top:${j * 256}px" src="https://tile.openstreetmap.org/${z}/${tx}/${ty}.png">`;
+  }
+  const mpp = 156543.03392 * Math.cos(rad) / n, r = Math.max(10, Math.min(120, Math.round(p.acc / mpp)));
+  const url = `https://www.google.com/maps?q=${p.lat},${p.lng}`;
+  el.innerHTML = `<div class="peta-ubin" style="left:calc(50% - ${Math.round((x - x0) * 256)}px);top:calc(50% - ${Math.round((y - y0) * 256)}px)">${ubin}</div>
+    <i class="peta-akurasi" style="width:${r * 2}px;height:${r * 2}px" aria-hidden="true"></i><i class="peta-pin" aria-hidden="true"></i>
+    <a class="peta-buka" href="${url}" target="_blank" rel="noopener">Buka di Google Maps</a><span class="peta-atr">© OpenStreetMap</span>`;
+  let gagal = 0, muat = 0; const imgs = el.querySelectorAll("img");
+  imgs.forEach(im => {
+    im.onload = () => { if (++muat === 1) el.classList.add("siap"); };
+    im.onerror = () => { im.remove(); if (++gagal === imgs.length) el.remove(); };
+  });
+  el.setAttribute("role", "img"); el.setAttribute("aria-label", `Peta lokasi Anda, akurasi sekitar ${p.acc} meter`);
+  box.after(el);
 }
 
 /* ---------- Antrean & sinkronisasi ---------- */
