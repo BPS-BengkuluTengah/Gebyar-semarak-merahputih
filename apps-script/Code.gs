@@ -1344,7 +1344,7 @@ function dataDashboard_() {
  * Membereskan kerusakan saat server sempat tertimpa kode versi lama (9-10 Des 2026). Berjalan otomatis SATU KALI
  * lewat pemicu 10 menit (bisa juga dijalankan manual: fungsi perbaikiData). Aman diulang: hanya mengubah yang perlu.
  *  1. Mengembalikan judul kolom "diterima" yang terhapus (sheet Pengunjung, kolom C).
- *  2. Menghapus baris yang benar-benar kembar (id dan seluruh isi sama).
+ *  2. Menghapus baris kembar (id dan seluruh isi sama; hanya jam diterima server yang boleh berbeda).
  *  3. Mengisi lagi jam diterima Karakteristik_Usaha dari salinan di Sheet3.
  *  4. Menyeragamkan nomor HP ke format 08... seperti yang dikirim aplikasi.
  *  5. Merapikan ulang tampilan tabel (format angka/rupiah per kolom).
@@ -1392,13 +1392,13 @@ function perbaikiData() {
     Object.keys(SHEETS).forEach(function (k) {
       var sh = ss.getSheetByName(SHEETS[k].name);
       if (!sh || sh.getLastRow() < 3) return;
-      var h = judulKolom_(sh), cId = h.indexOf('id');
+      var h = judulKolom_(sh), cId = h.indexOf('id'), cDt = h.indexOf('diterima');
       if (cId < 0) return;
       var v = sh.getRange(2, 1, sh.getLastRow() - 1, h.length).getValues(), lihat = {}, hapus = [];
       v.forEach(function (row, i) {
         var id = unq_(row[cId]);
         if (!id) return;
-        var isi = JSON.stringify(row);
+        var isi = JSON.stringify(row.filter(function (x, j) { return j !== cDt; }));   // jam terima server boleh beda beberapa milidetik
         if (lihat[id] === undefined) lihat[id] = isi; else if (lihat[id] === isi) hapus.push(i + 2);
       });
       if (!hapus.length) return;
@@ -1432,9 +1432,11 @@ function perbaikiData() {
         var rg = I.getRange(2, cH + 1, I.getLastRow() - 1, 1), hp = rg.getValues(), ubah = 0;
         hp.forEach(function (r) {
           var s = unq_(r[0]).trim(), nrm = normHp_(s);
-          if (s && nrm !== s && /^0\d{8,13}$/.test(nrm)) { r[0] = "'" + nrm; ubah++; }
+          if (s && (nrm !== s || typeof r[0] === 'number') && /^0\d{8,13}$/.test(nrm)) ubah++;
+          r[0] = s && /^0\d{8,13}$/.test(nrm) ? nrm : r[0];
         });
-        if (ubah) { rg.setValues(hp); log.push(I.getName() + ': ' + ubah + ' nomor HP diseragamkan ke format 08...'); }
+        // format Teks biasa dulu: tanpa ini Sheets mengubah "0853..." menjadi angka 853... (nol depan hilang)
+        if (ubah) { rg.setNumberFormat('@'); rg.setValues(hp); log.push(I.getName() + ': ' + ubah + ' nomor HP diseragamkan ke format 08... (disimpan sebagai teks)'); }
       }
     }
   } finally { lock.releaseLock(); }
