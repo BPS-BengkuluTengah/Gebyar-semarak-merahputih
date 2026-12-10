@@ -1,5 +1,10 @@
 /**
- * Gebyar Semarak Merah Putih: server Google Apps Script (versi 5).
+ * Gebyar Semarak Merah Putih: server Google Apps Script (versi 6).
+ *
+ * SATU-SATUNYA kode server untuk aplikasi survei DAN dashboard web (Vercel, ?action=dashboard).
+ * Jangan menempel Kode.gs dari repo lain ke proyek ini: kode lama (versi 4) mewajibkan email sehingga kiriman
+ * pelaku usaha yang memakai nomor HP ditolak, dan pembaruan rekap/dashboard/peta berhenti (terjadi 9-10 Des 2026).
+ * File whatsapp.gs (pengingat WA via Fonnte) tetap terpisah di proyek yang sama.
  *
  * MEMASANG / MEMPERBARUI (urutannya penting):
  *  1. Di spreadsheet: Ekstensi > Apps Script. Hapus semua kode lama, tempel SELURUH isi berkas ini, lalu Simpan.
@@ -11,14 +16,14 @@
  *       - membuat sheet Peta_Lokasi (peta sebaran stan + peta satelit diperbesar per usaha),
  *       - memasang pembaruan otomatis rekap, dashboard, dan peta tiap 10 menit.
  *  3. Terapkan > Kelola deployment > ikon pensil > Versi: Versi baru > Terapkan. URL aplikasi web tetap sama.
- *  Cek: buka URL /exec di browser, harus tampil "v":5.
+ *  Cek: buka URL /exec di browser, harus tampil "v":6.
  *
  * Tidak ada data ganda:
  *   identitas     : satu per kode usaha (dibuat dari nomor HP + nama usaha)
  *   karakteristik : satu per kode usaha per tanggal (kiriman aplikasi lama yang memakai email dipetakan ke kode usahanya)
  *   pengunjung    : satu per perangkat per tanggal (bila batas aktif), kalau tidak satu per id
  */
-var VERSION = 5;
+var VERSION = 6;
 var APP_URL = 'https://bps-bengkulutengah.github.io/Gebyar-semarak-merahputih/';
 // cols = urutan kolom isian; kolom yang belum ada ditambahkan di kanan (kolom lama tidak pernah digeser atau dihapus).
 var SHEETS = {
@@ -136,10 +141,12 @@ function sudahAda_(sh, headers, last, r, kunci, data) {
  *  ?action=cari&hp=08...    → usaha yang terdaftar dengan nomor HP itu (kode + nama usaha saja)
  *  ?action=akun&kode=U-...  → apakah identitas ada + tanggal karakteristik yang sudah diisi
  *  ?action=status&email=... → (aplikasi lama) sama seperti akun, berdasarkan email, plus kode usahanya
+ *  ?action=dashboard        → data statistik untuk dashboard web, tanpa kolom yang bisa mengenali orang
  */
 function doGet(e) {
   var p = (e && e.parameter) || {};
   try {
+    if (p.action === 'dashboard') return out(dataDashboard_());
     if (p.action === 'cari' && p.hp) return out(cariHp_(p.hp));
     if (p.action === 'akun' && validKode_(p.kode)) return out(statusAkun_(String(p.kode), ''));
     if (p.action === 'status' && p.email) return out(statusAkun_('', canon_(p.email)));
@@ -547,6 +554,7 @@ function tglPanjang_(s) {
 
 /** Pemicu tiap 10 menit: hanya bekerja bila ada data baru atau hari sudah berganti. */
 function perbaruiOtomatis() {
+  try { perbaikanSekali_(); } catch (x) { try { logError_('Perbaikan data: ' + x, ''); } catch (y) {} }
   var p = PropertiesService.getScriptProperties();
   if (p.getProperty('perlu_perbarui') !== '1' && p.getProperty('hari_rekap') === hariIni_()) return;
   perbaruiSemua_();
@@ -1217,6 +1225,7 @@ var LEBAR = { id: 90, kunci: 120, diterima: 135, tanggal: 85, waktu_input: 135, 
               asal_desa: 130, asal_kabupaten: 130, asal_domisili: 130, metode_pembayaran: 190, metode_pengumpulan: 150, tujuan: 240,
               dom_desa: 120, dom_kecamatan: 120, dom_kabupaten: 130, pekerjaan: 160, kode_usaha: 100, asal_kabupaten_lain: 140,
               asal_kabupaten_baku: 150, dom_kabupaten_lain: 140, dom_kabupaten_baku: 150, dom_kecamatan_baku: 150 };
+var BULAT_ = ['tk_dibayar', 'tk_tidak_dibayar', 'jumlah_transaksi', 'ukuran_rombongan', 'umur'];
 var TEKS_PANJANG = ['jenis_usaha', 'kegiatan_usaha', 'metode_pembayaran', 'tujuan'];
 var TEKNIS = ['id', 'kunci', 'perangkat'];   // kolom teknis: disembunyikan (data tetap ada; bisa dibuka lagi lewat menu Tampilkan kolom)
 function warnaHeader_(key) { return TURUNAN.indexOf(key) >= 0 ? '#0a5ca8' : (COMMON.indexOf(key) >= 0 ? '#6b5f64' : '#c8102e'); }
@@ -1241,6 +1250,7 @@ function formatSheet_(sh) {
     else if (key === 'lat' || key === 'lng') body.setNumberFormat('0.000000').setHorizontalAlignment('right');
     else if (key === 'diterima') body.setNumberFormat('dd/mm/yyyy hh:mm:ss').setHorizontalAlignment('center');
     else if (key === 'tanggal' || key === 'waktu_input' || key === 'kode_usaha') body.setHorizontalAlignment('center');
+    else if (BULAT_.indexOf(key) >= 0) body.setNumberFormat('#,##0').setHorizontalAlignment('center');   // jumlah orang/transaksi, bukan rupiah
     else if (['akurasi_m', 'umur', 'lama_usaha', 'rencana_lama_usaha', 'tk_dibayar', 'tk_tidak_dibayar', 'jumlah_transaksi', 'ukuran_rombongan',
               'frekuensi_kunjungan', 'lama_jam', 'lama_menit'].indexOf(key) >= 0) body.setHorizontalAlignment('center');
     else body.setHorizontalAlignment('left');
@@ -1287,4 +1297,151 @@ function tampilkanKolomTeknis() {
 function jalankanSelfTest() {
   var r = selfTest();
   try { SpreadsheetApp.getActive().toast(r.join(' | '), 'Hasil selfTest', 15); } catch (x) {}
+}
+
+/* ===================== Data untuk dashboard web (Vercel) =====================
+ * GET ?action=dashboard → isi tiga sheet data untuk grafik dashboard.
+ * Kolom yang bisa mengenali orang TIDAK dikirim: nama, nomor HP, email, titik lokasi, desa, kode usaha, perangkat.
+ * Dashboard hanya memakai kolom statistik (tanggal, jenis usaha, pendapatan, data pengunjung, dll).
+ */
+var DASH_SEMBUNYI_ = { kunci: 1, email: 1, no_hp: 1, perangkat: 1, diterima: 1, nama: 1, nama_pelaku: 1, nama_usaha: 1,
+  lat: 1, lng: 1, akurasi_m: 1, kode_usaha: 1, status_kirim: 1, asal_desa: 1, dom_desa: 1, tanggal: 1, waktu_input: 1 };
+var DASH_EMAIL_UJI_ = { 'test@gmail.com': 1, 'belajarbersama2903@gmail.com': 1, 'ucupm911@gmail.com': 1 };
+function dataDashboard_() {
+  var ss = SpreadsheetApp.getActive();
+  var res = { ok: true, app: 'Gebyar Semarak Merah Putih', v: VERSION, generatedAt: new Date().toISOString(), sheets: {} };
+  [SHEETS.identitas.name, SHEETS.karakteristik.name, SHEETS.pengunjung.name].forEach(function (name) {
+    var sh = ss.getSheetByName(name), rows = [];
+    res.sheets[name] = rows;
+    if (!sh || sh.getLastRow() < 2) return;
+    var values = sh.getDataRange().getValues(), heads = values[0].map(String);
+    for (var r = 1; r < values.length; r++) {
+      var v = values[r];
+      if (!v.some(function (c) { return c !== '' && c !== null; })) continue;
+      var raw = {};
+      heads.forEach(function (h, i) { if (h) raw[h] = v[i]; });
+      var email = canon_(unq_(raw.email)), nama = unq_(raw.nama_pelaku || raw.nama || '').trim().toLowerCase(),
+          usaha = unq_(raw.nama_usaha || '').trim().toLowerCase();
+      var uji = Boolean(DASH_EMAIL_UJI_[email] || email.indexOf('test') !== -1 || ['test', 'aku', 'hhh'].indexOf(nama) >= 0 ||
+        ['test', 'aku', 'uuuh'].indexOf(usaha) >= 0);
+      var asal = unq_(raw.kode_usaha) || email, key = '';
+      if (asal) key = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, asal).slice(0, 5)
+        .map(function (b) { return ('0' + (b & 0xFF).toString(16)).slice(-2); }).join('');
+      var o = { _row: r + 1, _is_test: uji, id: unq_(raw.id), usaha_key: key,
+                tanggal: raw.tanggal ? fmt_(raw.tanggal) : '', waktu_input: unq_(raw.waktu_input) };
+      heads.forEach(function (h, i) {
+        if (!h || DASH_SEMBUNYI_[h] || h === 'id') return;
+        var x = v[i];
+        o[h] = (x === null || x === undefined) ? '' : (typeof x === 'string' ? unq_(x) : x);
+      });
+      rows.push(o);
+    }
+  });
+  return res;
+}
+
+/* ===================== Perbaikan data sekali jalan (10 Desember 2026) =====================
+ * Membereskan kerusakan saat server sempat tertimpa kode versi lama (9-10 Des 2026). Berjalan otomatis SATU KALI
+ * lewat pemicu 10 menit (bisa juga dijalankan manual: fungsi perbaikiData). Aman diulang: hanya mengubah yang perlu.
+ *  1. Mengembalikan judul kolom "diterima" yang terhapus (sheet Pengunjung, kolom C).
+ *  2. Menghapus baris yang benar-benar kembar (id dan seluruh isi sama).
+ *  3. Mengisi lagi jam diterima Karakteristik_Usaha dari salinan di Sheet3.
+ *  4. Menyeragamkan nomor HP ke format 08... seperti yang dikirim aplikasi.
+ *  5. Merapikan ulang tampilan tabel (format angka/rupiah per kolom).
+ * Catatan hasil ditulis di sheet Log_Error dengan awalan INFO.
+ */
+var PERBAIKAN_ = 'perbaikan_20261210';
+function perbaikanSekali_() {
+  var p = PropertiesService.getScriptProperties();
+  if (p.getProperty(PERBAIKAN_) === 'selesai') return;
+  perbaikiData();
+  p.setProperty(PERBAIKAN_, 'selesai');
+  p.setProperty('perlu_perbarui', '1');
+}
+function adalahTanggal_(v) { return Object.prototype.toString.call(v) === '[object Date]' && !isNaN(v.getTime()); }
+function keTanggal_(v) {   // Date, atau teks "dd/mm/yyyy hh:mm:ss"
+  if (adalahTanggal_(v)) return v;
+  var m = String(v || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+  return m ? new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)) : null;
+}
+function judulKolom_(sh) { return sh.getLastColumn() ? sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String) : []; }
+/** Apakah ada rumus di sheet lain yang menunjuk ke sheet ini? (kalau ada, baris tidak dihapus agar rumus tidak rusak) */
+function dirujukRumus_(nama) {
+  var ss = SpreadsheetApp.getActive(), pola = new RegExp("'?" + nama + "'?!", 'i');
+  return ss.getSheets().some(function (sh) {
+    if (sh.getName() === nama || !sh.getLastRow() || !sh.getLastColumn()) return false;
+    return sh.getDataRange().getFormulas().some(function (r) { return r.some(function (f) { return f && pola.test(f); }); });
+  });
+}
+function perbaikiData() {
+  var ss = SpreadsheetApp.getActive(), log = [];
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    // 1. judul kolom "diterima" yang terhapus
+    Object.keys(SHEETS).forEach(function (k) {
+      var sh = ss.getSheetByName(SHEETS[k].name);
+      if (!sh || sh.getLastRow() < 2) return;
+      var h = judulKolom_(sh);
+      if (h.indexOf('diterima') >= 0 || h[2] !== '') return;
+      var n = Math.min(sh.getLastRow() - 1, 100), v = sh.getRange(2, 3, n, 1).getValues();
+      var tgl = v.filter(function (x) { return adalahTanggal_(x[0]); }).length;
+      if (tgl >= n * 0.8) { sh.getRange(1, 3).setValue('diterima'); log.push(sh.getName() + ': judul kolom C dikembalikan menjadi "diterima"'); }
+    });
+    // 2. baris kembar persis (id sama dan seluruh isi sama)
+    Object.keys(SHEETS).forEach(function (k) {
+      var sh = ss.getSheetByName(SHEETS[k].name);
+      if (!sh || sh.getLastRow() < 3) return;
+      var h = judulKolom_(sh), cId = h.indexOf('id');
+      if (cId < 0) return;
+      var v = sh.getRange(2, 1, sh.getLastRow() - 1, h.length).getValues(), lihat = {}, hapus = [];
+      v.forEach(function (row, i) {
+        var id = unq_(row[cId]);
+        if (!id) return;
+        var isi = JSON.stringify(row);
+        if (lihat[id] === undefined) lihat[id] = isi; else if (lihat[id] === isi) hapus.push(i + 2);
+      });
+      if (!hapus.length) return;
+      if (dirujukRumus_(sh.getName())) { log.push(sh.getName() + ': ' + hapus.length + ' baris kembar TIDAK dihapus karena sheet ini dirujuk rumus di sheet lain (baris ' + hapus.join(', ') + ')'); return; }
+      hapus.reverse().forEach(function (r) { sh.deleteRow(r); });
+      log.push(sh.getName() + ': ' + hapus.length + ' baris kembar dihapus (baris ' + hapus.reverse().join(', ') + ')');
+    });
+    // 3. jam diterima Karakteristik_Usaha dari Sheet3
+    var K = ss.getSheetByName(SHEETS.karakteristik.name), S3 = ss.getSheetByName('Sheet3');
+    if (K && S3 && K.getLastRow() > 1 && S3.getLastRow() > 1) {
+      var sv = S3.getRange(1, 1, S3.getLastRow(), S3.getLastColumn()).getValues(), sh0 = sv[0].map(String);
+      var sId = sh0.indexOf('id'), sDt = sh0.indexOf('diterima');
+      if (sDt < 0 && sh0[2] === '') sDt = 2;
+      var kh = judulKolom_(K), kId = kh.indexOf('id'), kDt = kh.indexOf('diterima');
+      if (sId >= 0 && sDt >= 0 && kId >= 0 && kDt >= 0) {
+        var peta = {};
+        for (var i = 1; i < sv.length; i++) { var t = keTanggal_(sv[i][sDt]); if (t) peta[unq_(sv[i][sId])] = t; }
+        var n = K.getLastRow() - 1, ids = K.getRange(2, kId + 1, n, 1).getValues(), dts = K.getRange(2, kDt + 1, n, 1).getValues(), isi = 0;
+        for (var j = 0; j < n; j++) {
+          var w = peta[unq_(ids[j][0])];
+          if ((dts[j][0] === '' || dts[j][0] === null) && w) { dts[j][0] = w; isi++; }
+        }
+        if (isi) { K.getRange(2, kDt + 1, n, 1).setValues(dts); log.push(K.getName() + ': ' + isi + ' jam diterima diisi lagi dari Sheet3'); }
+      }
+    }
+    // 4. nomor HP kembali ke format 08... (kode usaha tidak berubah karena dihitung dari nomor yang sudah dinormalkan)
+    var I = ss.getSheetByName(SHEETS.identitas.name);
+    if (I && I.getLastRow() > 1) {
+      var cH = judulKolom_(I).indexOf('no_hp');
+      if (cH >= 0) {
+        var rg = I.getRange(2, cH + 1, I.getLastRow() - 1, 1), hp = rg.getValues(), ubah = 0;
+        hp.forEach(function (r) {
+          var s = unq_(r[0]).trim(), nrm = normHp_(s);
+          if (s && nrm !== s && /^0\d{8,13}$/.test(nrm)) { r[0] = "'" + nrm; ubah++; }
+        });
+        if (ubah) { rg.setValues(hp); log.push(I.getName() + ': ' + ubah + ' nomor HP diseragamkan ke format 08...'); }
+      }
+    }
+  } finally { lock.releaseLock(); }
+  // 5. tampilan tabel
+  try { rapikanTampilan(); log.push('Tampilan tabel dirapikan ulang'); } catch (x) { log.push('Merapikan tampilan: GAGAL (' + x + ')'); }
+  var ringkas = 'INFO perbaikan data 10 Des 2026: ' + (log.length ? log.join(' | ') : 'tidak ada yang perlu diperbaiki');
+  try { logError_(ringkas, ''); } catch (x) {}
+  Logger.log(ringkas);
+  return log;
 }
