@@ -575,6 +575,7 @@ function perbaruiSemua_() {
   p.setProperty('perlu_perbarui', '0');   // data yang masuk selama proses ini akan menandai ulang
   try { isiTurunan_(); } catch (x) { err.push('kolom turunan: ' + x); }
   var ix = indeks_();
+  try { ix.bersih = usahaBersih_(ix); tulisBersih_(ix); } catch (x) { err.push('data bersih: ' + x); }
   try { tulisRekap_(ix); } catch (x) { err.push('rekap: ' + x); }
   try { tulisDashboard_(ix); } catch (x) { err.push('dashboard: ' + x); }
   try { tulisPeta_(ix); } catch (x) { err.push('peta: ' + x); }
@@ -819,23 +820,10 @@ function hitungDashboard_(ix) {
   var ambil = function (v, i) { return i >= 0 ? v[i] : ''; };
   var D = { hari: hari, usaha: ix.usaha };
 
-  // ---- pelaku usaha: satu isian per usaha per hari (baris ganda peninggalan versi lama dihitung sekali) ----
-  var seen = {}, kv = [];
-  if (K) K.rows.forEach(function (v) {
-    var t = fmt_(ambil(v, kc('tanggal'))), id = unq_(ambil(v, kc('id')));
-    if (!id && !t) return;
-    var em = kc('email') >= 0 ? canon_(unq_(v[kc('email')])) : '';
-    var kd = unq_(ambil(v, kc('kode_usaha')));
-    var kode = validKode_(kd) ? kd : (ix.byEmail[em] || '');
-    var kunci = (kode || em || id) + '|' + t;
-    if (seen[kunci]) return;
-    seen[kunci] = 1;
-    var g = function (h) { return num_(ambil(v, kc(h))); };
-    kv.push({ t: t, kode: kode, u: kode ? ix.byKode[kode] : null, omzet: g('omzet_harian'), pend: g('pendapatan_harian'),
-      keluar: g('pengeluaran_harian'), trx: g('jumlah_transaksi'), tkB: g('tk_dibayar'), tkT: g('tk_tidak_dibayar'),
-      upah: g('biaya_tenaga_kerja'), bahan: g('biaya_produksi'), sewa: g('op_sewa_lapak'), inet: g('op_internet'), listrik: g('op_listrik'),
-      parkir: g('op_parkir'), bersih: g('op_kebersihan'), bayar: pisah_(unq_(ambil(v, kc('metode_pembayaran')))),
-      kumpul: unq_(ambil(v, kc('metode_pengumpulan'))) });
+  // ---- pelaku usaha: dari data bersih (isian ganda, uji coba, omzet 0 tidak dihitung; uang disesuaikan, lihat usahaBersih_) ----
+  var kv = (ix.bersih || usahaBersih_(ix)).filter(function (x) { return x.pakai; }).map(function (x) {
+    return { t: x.t, kode: x.kode, u: x.u, omzet: x.omzet, pend: x.pendapatan, keluar: x.pengeluaran, trx: x.trx, tkB: x.tkB, tkT: x.tkT,
+      upah: x.upah, bahan: x.bahan, sewa: x.sewa, inet: x.inet, listrik: x.listrik, parkir: x.parkir, bersih: x.bersih, bayar: x.bayar, kumpul: x.kumpul };
   });
   D.kv = kv;
   D.kvHari = kv.filter(function (x) { return x.t === hari; });
@@ -1310,6 +1298,8 @@ var DASH_EMAIL_UJI_ = { 'test@gmail.com': 1, 'belajarbersama2903@gmail.com': 1, 
 function dataDashboard_() {
   var ss = SpreadsheetApp.getActive();
   var res = { ok: true, app: 'Gebyar Semarak Merah Putih', v: VERSION, generatedAt: new Date().toISOString(), sheets: {} };
+  var bersih = {};
+  try { usahaBersih_(indeks_()).forEach(function (x) { bersih[x.baris] = x; }); } catch (x) {}
   [SHEETS.identitas.name, SHEETS.karakteristik.name, SHEETS.pengunjung.name].forEach(function (name) {
     var sh = ss.getSheetByName(name), rows = [];
     res.sheets[name] = rows;
@@ -1334,6 +1324,16 @@ function dataDashboard_() {
         var x = v[i];
         o[h] = (x === null || x === undefined) ? '' : (typeof x === 'string' ? unq_(x) : x);
       });
+      var b = name === SHEETS.karakteristik.name ? bersih[r + 1] : null;
+      if (b) {   // angka uang dari Data_Bersih_Usaha; baris yang tidak dihitung ditandai _is_test agar dashboard web melewatinya
+        if (!b.pakai) { o._is_test = true; o._alasan = b.alasan; }
+        else {
+          o.pendapatan_harian_dilaporkan = o.pendapatan_harian;
+          o.omzet_harian = b.omzet; o.pendapatan_harian = b.pendapatan; o.pengeluaran_harian = b.pengeluaran;
+          KOMPONEN_.forEach(function (k) { if (k[1] in o) o[k[1]] = b[k[0]]; });
+          o._disesuaikan = b.catatan.length > 0;
+        }
+      }
       rows.push(o);
     }
   });
@@ -1446,4 +1446,126 @@ function perbaikiData() {
   try { logError_(ringkas, ''); } catch (x) {}
   Logger.log(ringkas);
   return log;
+}
+
+/* ===================== Data bersih pelaku usaha =====================
+ * Isian uang pelaku usaha sering tidak saling cocok (hanya 20 dari 70 laporan per 10 Des 2026 yang memenuhi
+ * pendapatan bersih = omzet − pengeluaran). Data asli di Karakteristik_Usaha TIDAK diubah; versi bersihnya ditulis ke sheet
+ * Data_Bersih_Usaha lengkap dengan catatan per baris, dan dipakai oleh sheet Dashboard serta dashboard web (?action=dashboard).
+ * Aturan (berurutan):
+ *  1. Isian ganda (usaha + tanggal sama), data uji coba, dan omzet Rp 0 tidak dihitung.
+ *  2. Angka uang di atas 0 tetapi di bawah Rp 1.000 dianggap kurang tiga nol (Rp 50 → Rp 50.000).
+ *  3. Pendapatan bersih yang dilaporkan dipakai bila lebih kecil dari omzet; pengeluaran harian = omzet − pendapatan
+ *     (rincian biaya sering memuat stok/sewa untuk beberapa hari, atau sebaliknya tidak lengkap).
+ *  4. Bila pendapatan ≥ omzet tetapi rincian biaya < omzet: pendapatan = omzet − rincian biaya.
+ *  5. Bila keduanya tidak masuk akal: pendapatan = omzet × margin tengah laporan yang konsisten.
+ * Hasilnya selalu: omzet = pendapatan bersih + pengeluaran harian.
+ */
+var BERSIH = 'Data_Bersih_Usaha';
+var KOMPONEN_ = [['upah', 'biaya_tenaga_kerja', 'Upah'], ['bahan', 'biaya_produksi', 'Bahan baku'], ['sewa', 'op_sewa_lapak', 'Sewa lapak'],
+  ['inet', 'op_internet', 'Internet'], ['listrik', 'op_listrik', 'Listrik'], ['parkir', 'op_parkir', 'Parkir'], ['bersih', 'op_kebersihan', 'Kebersihan']];
+function rpTeks_(n) { return 'Rp ' + ribuan_(n); }
+function usahaBersih_(ix) {
+  var K = ix.K, out = [];
+  if (!K) return out;
+  var kc = function (h) { return K.col(h); }, ambil = function (v, i) { return i >= 0 ? v[i] : ''; }, seen = {};
+  K.rows.forEach(function (v, i) {
+    var t = fmt_(ambil(v, kc('tanggal'))), id = unq_(ambil(v, kc('id')));
+    if (!id && !t) return;
+    var em = kc('email') >= 0 ? canon_(unq_(v[kc('email')])) : '';
+    var kd = unq_(ambil(v, kc('kode_usaha'))), kode = validKode_(kd) ? kd : (ix.byEmail[em] || '');
+    var u = kode ? ix.byKode[kode] : null, g = function (h) { return num_(ambil(v, kc(h))); };
+    var x = { baris: i + 2, id: id, t: t, kode: kode, u: u, em: em, trx: g('jumlah_transaksi'), tkB: g('tk_dibayar'), tkT: g('tk_tidak_dibayar'),
+      bayar: pisah_(unq_(ambil(v, kc('metode_pembayaran')))), kumpul: unq_(ambil(v, kc('metode_pengumpulan'))),
+      omzetAsli: g('omzet_harian'), pendAsli: g('pendapatan_harian'), keluarAsli: g('pengeluaran_harian'), catatan: [], pakai: true, alasan: '' };
+    var nol3 = function (a, label) {
+      if (a > 0 && a < 1000) { x.catatan.push(label + ' ' + rpTeks_(a) + ' dibaca ' + rpTeks_(a * 1000) + ' (kurang tiga nol)'); return a * 1000; }
+      return a;
+    };
+    x.omzet = nol3(x.omzetAsli, 'Omzet');
+    x.pendLapor = nol3(x.pendAsli, 'Pendapatan');
+    x.rinci = 0;
+    KOMPONEN_.forEach(function (k) { x[k[0]] = nol3(g(k[1]), k[2]); x.rinci += x[k[0]]; });
+    var kunci = (kode || em || id) + '|' + t;
+    var nmU = u ? String(u.nama_usaha || '').trim().toLowerCase() : '';
+    if (seen[kunci]) { x.pakai = false; x.alasan = 'Isian ganda: usaha dan tanggal yang sama sudah tercatat'; }
+    else if (DASH_EMAIL_UJI_[em] || em.indexOf('test') !== -1 || ['test', 'aku', 'uuuh'].indexOf(nmU) >= 0) {
+      x.pakai = false; x.alasan = 'Data uji coba (ada di daftar uji coba dashboard' + (u ? '' : '; akun tidak terhubung ke usaha terdaftar') + ')';
+    } else if (x.omzet <= 0) {
+      x.pakai = false; x.alasan = 'Omzet Rp 0 (tidak ada penjualan); biaya ' + rpTeks_(x.rinci) + ' kemungkinan persiapan, tidak dihitung sebagai biaya harian';
+    }
+    if (!seen[kunci]) seen[kunci] = 1;
+    out.push(x);
+  });
+  var cocok = function (x) { return x.pendLapor >= 0 && x.pendLapor < x.omzet && Math.abs(x.omzet - x.rinci - x.pendLapor) <= Math.max(0.1 * x.omzet, 1000); };
+  var margin = median_(out.filter(function (x) { return x.pakai && cocok(x); }).map(function (x) { return x.pendLapor / x.omzet; }));
+  if (!(margin > 0 && margin < 1)) margin = median_(out.filter(function (x) { return x.pakai && x.pendLapor >= 0 && x.pendLapor < x.omzet; })
+    .map(function (x) { return x.pendLapor / x.omzet; })) || 0.5;
+  out.forEach(function (x) {
+    x.margin = margin;
+    if (!x.pakai) { x.pendapatan = 0; x.pengeluaran = 0; return; }
+    var o = x.omzet, p = x.pendLapor, r = x.rinci;
+    if (p >= 0 && (p < o || (p === o && r === 0))) {
+      x.pendapatan = p; x.pengeluaran = o - p;
+      var beda = r - (o - p);
+      if (Math.abs(beda) > Math.max(0.1 * o, 1000)) x.catatan.push(beda > 0
+        ? 'Rincian biaya ' + rpTeks_(r) + ' lebih besar dari omzet − pendapatan; kemungkinan termasuk stok/sewa untuk beberapa hari. Pengeluaran hari ini dihitung ' + rpTeks_(o - p)
+        : 'Rincian biaya hanya ' + rpTeks_(r) + '; sebagian biaya kemungkinan tidak dirinci. Pengeluaran hari ini dihitung ' + rpTeks_(o - p));
+    } else if (r < o) {
+      x.pendapatan = o - r; x.pengeluaran = r;
+      x.catatan.push('Pendapatan bersih dilaporkan ' + rpTeks_(p) + ' (tidak lebih kecil dari omzet); dihitung ulang: omzet − rincian biaya = ' + rpTeks_(o - r));
+    } else {
+      x.pendapatan = Math.round(o * margin / 1000) * 1000; x.pengeluaran = o - x.pendapatan;
+      x.catatan.push('Pendapatan ' + rpTeks_(p) + ' dan rincian biaya ' + rpTeks_(r) + ' tidak masuk akal terhadap omzet ' + rpTeks_(o) +
+        '; memakai margin tengah ' + pctTeks_(margin) + ' dari laporan yang konsisten');
+    }
+  });
+  return out;
+}
+function tulisBersih_(ix) {
+  var ss = SpreadsheetApp.getActive();
+  if (!ss.getSheetByName(BERSIH)) { try { ss.insertSheet(BERSIH, 3); } catch (x) {} }
+  var sh = lembar_(BERSIH), list = (ix.bersih || usahaBersih_(ix)).slice();
+  list.sort(function (a, b) { return a.t < b.t ? -1 : (a.t > b.t ? 1 : a.baris - b.baris); });
+  var pakai = list.filter(function (x) { return x.pakai; }), ubah = pakai.filter(function (x) { return x.catatan.length; }).length;
+  var tot = function (k) { return jumlah_(pakai.map(function (x) { return x[k]; })); };
+  var margin = list.length ? list[0].margin : 0;
+  judulLembar_(sh, 'Data bersih pelaku usaha', 'Dipakai oleh sheet Dashboard dan dashboard web · data asli di Karakteristik_Usaha tidak diubah · diperbarui ' +
+    jamIni_() + ' WIB, otomatis tiap 10 menit');
+  sh.getRange(3, 1).setValue(pakai.length + ' laporan dihitung (' + ubah + ' disesuaikan) · ' + (list.length - pakai.length) + ' tidak dihitung · omzet ' +
+    rpTeks_(tot('omzet')) + ' = pendapatan bersih ' + rpTeks_(tot('pendapatan')) + ' + pengeluaran ' + rpTeks_(tot('pengeluaran'))).setFontWeight('bold');
+  sh.getRange(4, 1).setValue('Aturan: (1) isian ganda, uji coba, dan omzet Rp 0 tidak dihitung; (2) angka di bawah Rp 1.000 dianggap kurang tiga nol; ' +
+    '(3) pendapatan bersih memakai jawaban pelaku usaha bila lebih kecil dari omzet, dan pengeluaran harian = omzet − pendapatan; ' +
+    '(4) bila pendapatan ≥ omzet: pendapatan = omzet − rincian biaya; (5) bila keduanya tidak masuk akal: margin tengah ' + pctTeks_(margin) +
+    ' dari laporan yang konsisten. Rincian upah/bahan/operasional hanya dikoreksi salah ketiknya.').setFontColor('#6b5f64').setFontSize(9);
+  var head = ['Baris asal', 'Tanggal', 'Nama usaha', 'Kode usaha', 'Status', 'Omzet', 'Pendapatan bersih (dilaporkan)', 'Pendapatan bersih (dipakai)',
+    'Rincian biaya (dilaporkan)', 'Pengeluaran harian (dipakai)', 'Upah', 'Bahan baku', 'Operasional', 'Transaksi', 'Catatan'];
+  var R0 = 6;
+  cukupBaris_(sh, list.length + R0 + 1);
+  try { sh.setHiddenGridlines(true); } catch (x) {}
+  sh.getRange(1, 1, list.length + R0 + 1, head.length).setFontFamily(FONT).setVerticalAlignment('middle');
+  sh.getRange(1, 1).setFontFamily(FONT_JUDUL);
+  sh.getRange(R0, 1, 1, head.length).setValues([head]).setFontWeight('bold').setFontColor('#ffffff').setBackground('#c8102e')
+    .setHorizontalAlignment('center').setWrap(true);
+  sh.setRowHeight(R0, 42);
+  sh.setFrozenRows(R0);
+  [70, 80, 200, 95, 150, 105, 115, 115, 115, 115, 95, 95, 95, 80, 460].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+  if (!list.length) return;
+  var body = list.map(function (x) {
+    var op = x.sewa + x.inet + x.listrik + x.parkir + x.bersih;
+    var st = !x.pakai ? 'Tidak dihitung' : (x.catatan.length ? 'Dihitung, disesuaikan' : 'Dihitung');
+    return [x.baris, tglPendek_(x.t), cell_(x.u ? x.u.nama_usaha : '(tanpa data usaha)'), cell_(x.kode || '-'), st, x.omzet, x.pendAsli,
+      x.pakai ? x.pendapatan : '', x.keluarAsli, x.pakai ? x.pengeluaran : '', x.upah, x.bahan, op, x.trx, cell_(x.pakai ? x.catatan.join(' · ') : x.alasan)];
+  });
+  var rg = sh.getRange(R0 + 1, 1, body.length, head.length);
+  rg.setValues(body).setFontSize(10).setBorder(true, true, true, true, true, true, '#e5d5d8', SpreadsheetApp.BorderStyle.SOLID);
+  sh.getRange(R0 + 1, 6, body.length, 8).setNumberFormat(RP);
+  sh.getRange(R0 + 1, 14, body.length, 1).setNumberFormat(ANGKA);
+  sh.getRange(R0 + 1, 15, body.length, 1).setWrap(true);
+  [1, 2, 4, 5, 14].forEach(function (c) { sh.getRange(R0 + 1, c, body.length, 1).setHorizontalAlignment('center'); });
+  [8, 10].forEach(function (c) { sh.getRange(R0 + 1, c, body.length, 1).setFontWeight('bold'); });
+  sh.getRange(R0 + 1, 5, body.length, 1).setBackgrounds(body.map(function (b) {
+    return [b[4] === 'Dihitung' ? '#dcfce7' : (b[4] === 'Tidak dihitung' ? '#e5e7eb' : '#fef3c7')]; }));
+  try { sh.getRange(R0, 1, body.length + 1, head.length).createFilter(); } catch (x) {}
+  try { sh.setTabColor('#0a5ca8'); } catch (x) {}
 }
