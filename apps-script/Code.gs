@@ -877,6 +877,18 @@ function tulisDashboard_(ix) {
   var keluarTerbesar = urut_({ 'upah pekerja': jumlah_(kv.map(function (x) { return x.upah; })), 'bahan baku': jumlah_(kv.map(function (x) { return x.bahan; })),
     'operasional': jumlah_(kv.map(function (x) { return x.sewa + x.inet + x.listrik + x.parkir + x.bersih; })) })[0];
 
+  var E = null; try { E = estimasiTim_(); } catch (x) {}
+  if (E) {
+    var p = E.periode.split('/');
+    r = judulGrup_(sh, r, 'Estimasi seluruh bazar', 'Laporan aktual + taksiran hari tanpa laporan, ' + tglPendek_(p[0]) + '–' + tglPendek_(p[1]) + ' ' + p[1].slice(0, 4) +
+      ' (sheet ' + ESTIMASI_ + '; cara hitung di Metodologi_Estimasi)');
+    r = kartuBaris_(sh, r, [
+      { l: 'ESTIMASI OMZET', v: E.omzet, f: RP, k: 'tercatat dari laporan ' + rpPendek_(totOmzetLapor_(E)) + ' saja', a: W_.biru },
+      { l: 'ESTIMASI PENDAPATAN', v: E.pend, f: RP, k: 'omzet − pengeluaran · ' + pctTeks_(bagi_(E.pend, E.omzet)) + ' dari omzet', a: W_.hijau },
+      { l: 'ESTIMASI PENGELUARAN', v: E.keluar, f: RP, k: pctTeks_(bagi_(E.keluar, E.omzet)) + ' dari omzet', a: W_.oranye },
+      { l: 'PORSI TAKSIRAN', v: bagi_(E.omzet - totOmzetLapor_(E), E.omzet), f: PERSEN, k: 'bagian omzet yang berasal dari taksiran', a: W_.merah }
+    ]);
+  }
   r = judulGrup_(sh, r, 'Ringkasan', 'Angka utama seluruh hari bazar');
   r = kartuBaris_(sh, r, [
     { l: 'PELAKU USAHA TERDAFTAR', v: nU, f: ANGKA, k: 'dari ' + Object.keys(kabU).filter(function (k) { return k !== '(tidak diisi)'; }).length + ' asal kabupaten/kota', a: W_.merah },
@@ -1337,7 +1349,48 @@ function dataDashboard_() {
       rows.push(o);
     }
   });
+  try {
+    var E = estimasiTim_();
+    if (E) {
+      res.sheets.Karakteristik_Usaha_Estimasi = E.rows.map(function (x) {
+        return { tanggal: x.t, usaha_key: x.key, status_data: x.status, aktif: x.aktif, omzet_harian: x.omzet, pendapatan_harian: x.pend,
+                 pengeluaran_harian: x.keluar, jumlah_transaksi: x.trx, biaya_tenaga_kerja: x.upah, biaya_produksi: x.bahan, op_total: x.op };
+      });
+      res.estimasi = { sumber: ESTIMASI_, periode: E.periode, baris: E.rows.length,
+        catatan: 'Estimasi bersyarat (skenario moderat): laporan aktual + taksiran untuk hari tanpa laporan. Pendapatan = omzet − pengeluaran.' };
+    }
+  } catch (x) {}
   return res;
+}
+
+/* ===================== Estimasi seluruh bazar (imputasi tim) =====================
+ * Sheet Karakteristik_Usaha_Imputasi berisi 64 usaha × 9 hari (1–9 Des 2026): laporan aktual ditambah taksiran
+ * untuk hari tanpa laporan, disusun tim (lihat sheet Metodologi_Estimasi). Server hanya membaca, tidak mengubahnya.
+ */
+// dibaca oleh dataDashboard_ dan tulisDashboard_
+var ESTIMASI_ = 'Karakteristik_Usaha_Imputasi';
+function estimasiTim_() {
+  var sh = SpreadsheetApp.getActive().getSheetByName(ESTIMASI_);
+  if (!sh || sh.getLastRow() < 2) return null;
+  var v = sh.getDataRange().getValues(), H = v[0].map(String), c = function (h) { return H.indexOf(h); };
+  var g = function (r, h) { var i = c(h); return i >= 0 ? num_(r[i]) : 0; };
+  var rows = [], tgl = {};
+  for (var i = 1; i < v.length; i++) {
+    var r = v[i], t = c('tanggal') >= 0 ? fmt_(r[c('tanggal')]) : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) continue;
+    var kode = c('kode_usaha') >= 0 ? String(r[c('kode_usaha')] || '') : '';
+    var key = kode ? Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, kode).slice(0, 5)
+      .map(function (b) { return ('0' + (b & 0xFF).toString(16)).slice(-2); }).join('') : '';
+    tgl[t] = 1;
+    rows.push({ t: t, key: key, status: c('status_data') >= 0 ? String(r[c('status_data')] || '') : '', aktif: g(r, 'aktif_skenario') ? 1 : 0,
+      omzet: g(r, 'omzet_harian'), pend: g(r, 'pendapatan_harian'), keluar: g(r, 'pengeluaran_harian'), trx: g(r, 'jumlah_transaksi'),
+      upah: g(r, 'biaya_tenaga_kerja'), bahan: g(r, 'biaya_produksi'), op: g(r, 'op_total') });
+  }
+  if (!rows.length) return null;
+  var d = Object.keys(tgl).sort();
+  var tot = function (k, f) { return jumlah_(rows.filter(f || function () { return true; }).map(function (x) { return x[k]; })); };
+  return { rows: rows, periode: d[0] + '/' + d[d.length - 1], omzet: tot('omzet'), pend: tot('pend'), keluar: tot('keluar'), trx: tot('trx'),
+    omzetAktual: tot('omzet', function (x) { return x.status === 'Aktual'; }) };
 }
 
 /* ===================== Perbaikan data sekali jalan (10 Desember 2026) =====================
@@ -1568,4 +1621,8 @@ function tulisBersih_(ix) {
     return [b[4] === 'Dihitung' ? '#dcfce7' : (b[4] === 'Tidak dihitung' ? '#e5e7eb' : '#fef3c7')]; }));
   try { sh.getRange(R0, 1, body.length + 1, head.length).createFilter(); } catch (x) {}
   try { sh.setTabColor('#0a5ca8'); } catch (x) {}
+}
+/** Omzet yang berasal dari laporan sungguhan di dalam tabel estimasi (status Aktual atau Aktual / imputasi). */
+function totOmzetLapor_(E) {
+  return jumlah_(E.rows.filter(function (x) { return x.status.indexOf('Aktual') === 0; }).map(function (x) { return x.omzet; }));
 }
