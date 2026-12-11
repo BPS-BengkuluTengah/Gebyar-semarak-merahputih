@@ -1372,10 +1372,12 @@ var ESTIMASI_ = 'Karakteristik_Usaha_Imputasi';
 function estimasiTim_() {
   var sh = SpreadsheetApp.getActive().getSheetByName(ESTIMASI_);
   if (!sh || sh.getLastRow() < 2) return null;
-  var v = sh.getDataRange().getValues(), H = v[0].map(String), c = function (h) { return H.indexOf(h); };
+  var v = sh.getDataRange().getValues(), hr = 0;
+  for (var j = 0; j < Math.min(10, v.length); j++) { if (v[j].map(String).indexOf('tanggal') >= 0) { hr = j; break; } }   // judul kolom bisa di bawah baris judul
+  var H = v[hr].map(String), c = function (h) { return H.indexOf(h); };
   var g = function (r, h) { var i = c(h); return i >= 0 ? num_(r[i]) : 0; };
   var rows = [], tgl = {};
-  for (var i = 1; i < v.length; i++) {
+  for (var i = hr + 1; i < v.length; i++) {
     var r = v[i], t = c('tanggal') >= 0 ? fmt_(r[c('tanggal')]) : '';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) continue;
     var kode = c('kode_usaha') >= 0 ? String(r[c('kode_usaha')] || '') : '';
@@ -1390,7 +1392,7 @@ function estimasiTim_() {
   var d = Object.keys(tgl).sort();
   var tot = function (k, f) { return jumlah_(rows.filter(f || function () { return true; }).map(function (x) { return x[k]; })); };
   return { rows: rows, periode: d[0] + '/' + d[d.length - 1], omzet: tot('omzet'), pend: tot('pend'), keluar: tot('keluar'), trx: tot('trx'),
-    omzetAktual: tot('omzet', function (x) { return x.status === 'Aktual'; }) };
+    omzetAktual: tot('omzet', function (x) { return statusAktual_(x.status); }) };
 }
 
 /* ===================== Perbaikan data sekali jalan (10 Desember 2026) =====================
@@ -1624,5 +1626,8 @@ function tulisBersih_(ix) {
 }
 /** Omzet yang berasal dari laporan sungguhan di dalam tabel estimasi (status Aktual atau Aktual / imputasi). */
 function totOmzetLapor_(E) {
-  return jumlah_(E.rows.filter(function (x) { return x.status.indexOf('Aktual') === 0; }).map(function (x) { return x.omzet; }));
+  return jumlah_(E.rows.filter(function (x) { return statusAktual_(x.status); }).map(function (x) { return x.omzet; }));
 }
+/** Status baris estimasi yang berasal dari laporan sungguhan ("Aktual", "Aktual / imputasi", "AKTUAL/CAMPURAN", ...). */
+function statusAktual_(s) { return String(s || '').trim().toLowerCase().indexOf('aktual') === 0; }
+
